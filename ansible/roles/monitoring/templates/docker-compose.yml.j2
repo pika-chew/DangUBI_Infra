@@ -88,6 +88,8 @@ services:
     image: {{ openstack_exporter_image }}
     container_name: openstack-exporter
     restart: unless-stopped
+    # clouds.yaml(0600) 소유자와 맞춘다. 이미지 기본 사용자에 맡기면 파일을 못 읽는다
+    user: "65534:65534"
     logging: *journald
     command:
       - --os-client-config=/etc/openstack/clouds.yaml
