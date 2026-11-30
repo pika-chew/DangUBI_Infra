@@ -7,6 +7,14 @@
       - grafana_admin_password | length > 0
     fail_msg: "grafana_admin_password가 없습니다. inventory/group_vars/monitoring/vault.yml을 만들고 --ask-vault-pass로 실행하세요."
 
+- name: Verify openstack-exporter password is set
+  ansible.builtin.assert:
+    that:
+      - openstack_exporter_password is defined
+      - openstack_exporter_password | length > 0
+    fail_msg: "openstack_exporter_password가 없습니다. vault.yml에 vault_openstack_exporter_password를 추가하세요."
+  no_log: true
+
 - name: Verify Docker Compose is available
   ansible.builtin.command: docker compose version
   changed_when: false
@@ -21,6 +29,7 @@
     - alertmanager
     - loki
     - grafana/provisioning/datasources
+    - openstack-exporter
 
 # 컨테이너 실행 사용자: Prometheus·Alertmanager = nobody(65534), Grafana = 472, Loki = 10001
 - name: Create data directories
@@ -87,6 +96,17 @@
     mode: '0600'
   no_log: true
   notify: Restart grafana
+
+# 컨테이너는 nobody(65534)로 실행될 수 있으므로 소유자를 맞춘다. root로 실행돼도 읽을 수 있다
+- name: Render openstack-exporter clouds.yaml
+  ansible.builtin.template:
+    src: clouds.yaml.j2
+    dest: "{{ monitoring_dir }}/openstack-exporter/clouds.yaml"
+    owner: '65534'
+    group: '65534'
+    mode: '0600'
+  no_log: true
+  notify: Restart openstack-exporter
 
 - name: Render docker-compose.yml
   ansible.builtin.template:

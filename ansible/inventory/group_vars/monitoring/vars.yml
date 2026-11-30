@@ -4,6 +4,8 @@ grafana_admin_password: "{{ vault_grafana_admin_password }}"
 alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url }}"
 # Watchdog 하트비트를 받을 Healthchecks.io 핑 URL. 값이 없으면 Watchdog은 버린다
 alertmanager_healthchecks_ping_url: "{{ vault_alertmanager_healthchecks_ping_url | default('') }}"
+# openstack-exporter가 쓰는 OpenStack admin 계정 비밀번호
+openstack_exporter_password: "{{ vault_openstack_exporter_password }}"
 
 # 자기 감시 Alloy: 같은 VM이므로 Nginx를 거치지 않고 Prometheus로 직접 전송
 alloy_cluster: observability-vm
@@ -12,4 +14,8 @@ alloy_loki_url: http://localhost:3100/loki/api/v1/push
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
 alloy_journal_units: [docker.service, alloy.service, ssh.service]
-alloy_journal_containers: [prometheus, alertmanager, loki, grafana]
+alloy_journal_containers: [prometheus, alertmanager, loki, grafana, openstack-exporter]
+
+# 같은 VM의 openstack-exporter. 수집할 때마다 OpenStack API를 호출해 느리므로 Kolla 기본값과 같은 간격·타임아웃
+alloy_scrape_jobs:
+  - { name: openstack, address: "localhost:9180", interval: 60s, timeout: 45s }

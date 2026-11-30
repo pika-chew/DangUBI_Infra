@@ -17,7 +17,7 @@ alloy_scrape_interval: 30s
 # 추가로 scrape할 외부 exporter 목록. 호스트마다 다르므로 inventory에서 호스트별로 지정
 # name은 job 라벨이자 Alloy 컴포넌트 이름이라 영문·숫자·_만 사용
 #   - { name: mysqld, address: "10.10.0.11:9104" }
-#   - { name: openstack, address: "10.10.0.11:9198", interval: 60s, timeout: 45s }
+#   - { name: openstack, address: "localhost:9180", interval: 60s, timeout: 45s }
 # 선택 항목: scheme(https), metrics_path(기본 /metrics), params(쿼리 문자열)
 #   - { name: vault, address: "127.0.0.1:8210", scheme: https, metrics_path: /v1/sys/metrics, params: { format: [prometheus] } }
 alloy_scrape_jobs: []

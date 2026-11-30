@@ -82,6 +82,23 @@ services:
       retries: 5
       start_period: 30s
 
+  # OpenStack API(Kolla 내부 VIP)를 호출해 VM·자원 현황을 내보낸다
+  # ctl 노드 장애 시연 중에도 수집이 끊기지 않도록 ctl 노드가 아닌 이 VM에서 실행한다
+  openstack-exporter:
+    image: {{ openstack_exporter_image }}
+    container_name: openstack-exporter
+    restart: unless-stopped
+    logging: *journald
+    command:
+      - --os-client-config=/etc/openstack/clouds.yaml
+      - --endpoint-type=internal
+      - --web.listen-address=:9180
+      - default
+    ports:
+      - "127.0.0.1:{{ openstack_exporter_port }}:9180"
+    volumes:
+      - {{ monitoring_dir }}/openstack-exporter/clouds.yaml:/etc/openstack/clouds.yaml:ro
+
 networks:
   default:
     driver_opts:

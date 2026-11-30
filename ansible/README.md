@@ -111,7 +111,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 
 | 그룹 | 호스트 | `cluster` 라벨 | 전송 주소 (메트릭 9090 / 로그 3100) | 수집 로그 |
 |---|---|---|---|---|
-| `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 4개 |
+| `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
 | `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일 |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
 | `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·alloy·ssh |
@@ -154,13 +154,21 @@ OpenStack 노드의 `/etc/kolla/globals.yml`에서 Prometheus 서버·Alertmanag
 | `mysqld` | 9104 | os-ctl1~3 | MariaDB(Galera) 연결·쿼리·동기화 상태 |
 | `rabbitmq` | 15692 | os-ctl1~3 | RabbitMQ 내장 플러그인. 큐 적체, 연결 수 |
 | `libvirt` | 9177 | os-ctl1~3, os-cmp1 | VM별 CPU·메모리·디스크 |
-| `openstack` | 9198 | os-ctl1 | OpenStack API 상태, VM·자원 현황. 60초 간격 |
 
 ```bash
 # OpenStack 노드(os-ctl1, ~/kolla-deploy)에서. Kolla 인벤토리 [monitoring]에 os-ctl1 추가 후
 kolla-ansible deploy -i multinode -t prometheus --ask-become-pass
 kolla-ansible reconfigure -i multinode -t rabbitmq --ask-become-pass   # RabbitMQ 재시작 주의
 ```
+
+### openstack-exporter (observability-vm)
+
+OpenStack API 상태와 VM·자원 현황(`job="openstack"`)은 observability-vm의 `openstack-exporter` 컨테이너(monitoring role)가 수집합니다. ctl 노드에서 돌리면 ctl 장애 시연 때 exporter도 같이 죽기 때문입니다.
+
+- API 주소: Kolla 내부 VIP `http://10.10.0.10:5000/v3`, 서비스 카탈로그도 internal 엔드포인트 사용
+- 계정: admin (placement 자원과 전체 프로젝트 VM 상태에 필요). 비밀번호는 `vault_openstack_exporter_password`
+- 포트: `127.0.0.1:9180`. 같은 VM의 Alloy가 60초 간격으로 수집 (`group_vars/monitoring`의 `alloy_scrape_jobs`)
+- Kolla exporter(os-ctl1:9198)는 `globals.yml`에서 `enable_prometheus_openstack_exporter: "no"`로 끔
 
 ### HA 상태 textfile (VIP 보유, RabbitMQ 리더)
 
