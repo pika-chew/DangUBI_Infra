@@ -1,0 +1,46 @@
+---
+# VIP 보유 여부와 RabbitMQ 쿼럼 큐 리더 분포를 15초마다 .prom 파일로 기록 (systemd timer)
+# Alloy의 textfile 수집기가 이 파일을 호스트 메트릭과 함께 보낸다
+- name: Install jq
+  ansible.builtin.apt:
+    name: jq
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# alloy 사용자가 읽을 수 있도록 0755 (스크립트가 만드는 .prom 파일은 0644)
+- name: Create textfile directory
+  ansible.builtin.file:
+    path: "{{ ha_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy VIP and RabbitMQ leader export script
+  ansible.builtin.template:
+    src: ha-textfile.sh.j2
+    dest: /usr/local/bin/ha-textfile.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy systemd service and timer
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - ha-textfile.service
+    - ha-textfile.timer
+  register: ha_textfile_units
+
+# 유닛 파일이 바뀌면 daemon-reload 후 timer를 재시작해야 새 주기가 적용된다
+- name: Ensure ha-textfile timer is enabled and running
+  ansible.builtin.systemd:
+    name: ha-textfile.timer
+    enabled: true
+    state: "{{ 'restarted' if ha_textfile_units.changed else 'started' }}"
+    daemon_reload: "{{ ha_textfile_units.changed }}"

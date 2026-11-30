@@ -5,6 +5,13 @@ prometheus.exporter.unix "host" {
   netdev {
     device_exclude = "{{ alloy_netdev_device_exclude }}"
   }
+{% if alloy_textfile_directory %}
+
+  // 스크립트가 쓴 .prom 파일 (ha_textfile 롤: VIP 보유, RabbitMQ 리더)
+  textfile {
+    directory = "{{ alloy_textfile_directory }}"
+  }
+{% endif %}
 }
 
 {% if alloy_instance is defined %}

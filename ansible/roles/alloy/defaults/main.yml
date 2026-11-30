@@ -26,6 +26,9 @@ alloy_scrape_jobs: []
 # (docker veth, OpenStack OVS의 tap/qvo/qvb/qbr)
 alloy_netdev_device_exclude: "^(veth.*|tap.*|qvo.*|qvb.*|qbr.*)$"
 
+# textfile 수집기가 읽을 .prom 폴더. 비워두면 끈다. 폴더를 만드는 노드에서만 지정 (openstack_control: ha_textfile 롤)
+alloy_textfile_directory: ""
+
 # 로그를 보낼 Loki push 주소. 지정한 그룹만 로그를 수집한다 (inventory/group_vars에서 지정)
 # alloy_loki_url: http://<모니터링 VM>:3100/loki/api/v1/push
 

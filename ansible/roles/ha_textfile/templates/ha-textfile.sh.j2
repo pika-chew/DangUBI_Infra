@@ -1,0 +1,34 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# VIP 보유 여부 + RabbitMQ 쿼럼 큐 리더 분포를 textfile collector 형식으로 기록
+set -u
+DIR={{ ha_textfile_dir }}
+VIP="{{ ha_textfile_vip }}"
+RMQ_CONTAINER="{{ ha_textfile_rmq_container }}"
+
+# 고정 문자열로 "IP/" 를 찾는다. 정규식(.)이나 10.10.0.100 같은 다른 주소에 잘못 걸리지 않도록
+if ip -4 -o addr show | grep -qF " $VIP/"; then v=1; else v=0; fi
+{
+  echo "# HELP kolla_vip_holder 1 if this node holds the kolla internal VIP"
+  echo "# TYPE kolla_vip_holder gauge"
+  echo "kolla_vip_holder{vip=\"$VIP\"} $v"
+} > "$DIR/vip.prom.tmp" && mv "$DIR/vip.prom.tmp" "$DIR/vip.prom"
+
+out=$(timeout 10 docker exec "$RMQ_CONTAINER" rabbitmqctl list_queues -p "{{ ha_textfile_rmq_vhost }}" -q --formatter json name type leader 2>/dev/null)
+if [ -n "$out" ]; then
+  {
+    echo "# HELP rabbitmq_quorum_queue_leaders Quorum queue leaders per RabbitMQ node"
+    echo "# TYPE rabbitmq_quorum_queue_leaders gauge"
+    echo "$out" | jq -r 'map(select(.type=="quorum")) | group_by(.leader)[]
+      | "rabbitmq_quorum_queue_leaders{node=\"\(.[0].leader)\"} \(length)"'
+    echo "# HELP rabbitmq_leader_scrape_success 1 if rabbitmqctl list_queues succeeded"
+    echo "# TYPE rabbitmq_leader_scrape_success gauge"
+    echo "rabbitmq_leader_scrape_success 1"
+  } > "$DIR/rmq.prom.tmp" && mv "$DIR/rmq.prom.tmp" "$DIR/rmq.prom"
+else
+  {
+    echo "# HELP rabbitmq_leader_scrape_success 1 if rabbitmqctl list_queues succeeded"
+    echo "# TYPE rabbitmq_leader_scrape_success gauge"
+    echo "rabbitmq_leader_scrape_success 0"
+  } > "$DIR/rmq.prom.tmp" && mv "$DIR/rmq.prom.tmp" "$DIR/rmq.prom"
+fi

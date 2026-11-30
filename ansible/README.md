@@ -162,6 +162,24 @@ kolla-ansible deploy -i multinode -t prometheus --ask-become-pass
 kolla-ansible reconfigure -i multinode -t rabbitmq --ask-become-pass   # RabbitMQ 재시작 주의
 ```
 
+### HA 상태 textfile (VIP 보유, RabbitMQ 리더)
+
+컨트롤 노드(`openstack_control`: os-ctl1~3)에서 15초마다 스크립트(systemd timer)가 HA 상태를 `/var/lib/node_exporter/textfile/*.prom`에 기록하고, Alloy textfile 수집기(`alloy_textfile_directory`)가 호스트 메트릭과 함께 보냅니다.
+
+| 메트릭 | 내용 |
+|---|---|
+| `kolla_vip_holder{vip}` | 이 노드가 Kolla 내부 VIP(10.10.0.10)를 갖고 있으면 1 |
+| `rabbitmq_quorum_queue_leaders{node}` | RabbitMQ 노드별 쿼럼 큐 리더 수 |
+| `rabbitmq_leader_scrape_success` | `rabbitmqctl list_queues` 성공 여부 (0이면 리더 지표가 갱신되지 않음) |
+
+```bash
+# 1) 폴더·스크립트·timer 배포 (먼저)
+ansible-playbook playbooks/ha-textfile.yml --limit os-ctl1 --check --diff --ask-become-pass
+ansible-playbook playbooks/ha-textfile.yml --ask-become-pass
+# 2) Alloy 설정에 textfile 블록 추가
+ansible-playbook playbooks/alloy.yml --limit openstack_control --ask-become-pass
+```
+
 ---
 <br>
 

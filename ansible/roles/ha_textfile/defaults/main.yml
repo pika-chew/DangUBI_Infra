@@ -1,0 +1,10 @@
+---
+# 스크립트가 .prom 파일을 쓰는 폴더. Alloy textfile 수집기가 읽는다 (alloy_textfile_directory와 같은 값)
+ha_textfile_dir: /var/lib/node_exporter/textfile
+
+# Kolla 내부 VIP (kolla_internal_vip_address). 이 노드가 VIP를 갖고 있는지 확인
+ha_textfile_vip: "10.10.0.10"
+
+# Kolla RabbitMQ 컨테이너 이름과 vhost
+ha_textfile_rmq_container: rabbitmq
+ha_textfile_rmq_vhost: "/"

@@ -1,0 +1,8 @@
+---
+# 컨트롤 노드(os-ctl1~3) 전용. 공통 값은 openstack_nodes/vars.yml에서 상속
+# ha_textfile 롤이 쓰는 폴더를 Alloy textfile 수집기가 읽는다. 두 값은 같아야 한다
+ha_textfile_dir: /var/lib/node_exporter/textfile
+alloy_textfile_directory: "{{ ha_textfile_dir }}"
+
+# Kolla 내부 VIP (kolla_internal_vip_address)
+ha_textfile_vip: "10.10.0.10"
