@@ -90,6 +90,8 @@ services:
     restart: unless-stopped
     # clouds.yaml(0600) 소유자와 맞춘다. 이미지 기본 사용자에 맡기면 파일을 못 읽는다
     user: "65534:65534"
+    # clouds.yaml을 현재 폴더에서도 찾는데, 이미지 기본 작업 폴더는 nobody가 열 수 없다
+    working_dir: /etc/openstack
     logging: *journald
     command:
       - --os-client-config=/etc/openstack/clouds.yaml
