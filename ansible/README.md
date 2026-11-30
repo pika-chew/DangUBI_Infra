@@ -169,7 +169,7 @@ kolla-ansible reconfigure -i multinode -t rabbitmq --ask-become-pass   # RabbitM
 | 메트릭 | 내용 |
 |---|---|
 | `kolla_vip_holder{vip}` | 이 노드가 Kolla 내부 VIP(10.10.0.10)를 갖고 있으면 1 |
-| `rabbitmq_quorum_queue_leaders{node}` | RabbitMQ 노드별 쿼럼 큐 리더 수 |
+| `rabbitmq_quorum_queue_leaders{node}` | 이 노드의 RabbitMQ가 리더인 쿼럼 큐 수 (각 노드가 자기 것만 기록, 리더가 없으면 0. `sum`해도 중복 없음) |
 | `rabbitmq_leader_scrape_success` | `rabbitmqctl list_queues` 성공 여부 (0이면 리더 지표가 갱신되지 않음) |
 
 ```bash

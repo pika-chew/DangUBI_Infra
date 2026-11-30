@@ -1,7 +1,8 @@
 #!/bin/bash
 # {{ ansible_managed }}
 # VIP 보유 여부 + RabbitMQ 쿼럼 큐 리더 분포를 textfile collector 형식으로 기록
-set -u
+# pipefail: 파이프 중간 명령(timeout, docker exec, rabbitmqctl)이 실패해도 실패로 판단하도록
+set -uo pipefail
 DIR={{ ha_textfile_dir }}
 VIP="{{ ha_textfile_vip }}"
 RMQ_CONTAINER="{{ ha_textfile_rmq_container }}"
@@ -14,13 +15,17 @@ if ip -4 -o addr show | grep -qF " $VIP/"; then v=1; else v=0; fi
   echo "kolla_vip_holder{vip=\"$VIP\"} $v"
 } > "$DIR/vip.prom.tmp" && mv "$DIR/vip.prom.tmp" "$DIR/vip.prom"
 
-out=$(timeout 10 docker exec "$RMQ_CONTAINER" rabbitmqctl list_queues -p "{{ ha_textfile_rmq_vhost }}" -q --formatter json name type leader 2>/dev/null)
-if [ -n "$out" ]; then
+# list_queues는 클러스터 전체 결과를 준다. 세 노드가 모두 전체를 쓰면 sum()이 3배가 되므로
+# 각 노드는 자기 RabbitMQ 노드가 리더인 큐 수만 기록한다 (리더가 없으면 0)
+# 모든 단계(노드 이름 조회, 큐 목록, jq 계산)가 종료 코드 0일 때만 성공으로 본다
+if rmq_node=$(timeout 5 docker exec "$RMQ_CONTAINER" rabbitmqctl -q eval 'node().' 2>/dev/null | tr -d "'\"\r\n") \
+  && [ -n "$rmq_node" ] \
+  && out=$(timeout 10 docker exec "$RMQ_CONTAINER" rabbitmqctl list_queues -p "{{ ha_textfile_rmq_vhost }}" -q --formatter json name type leader 2>/dev/null) \
+  && leaders=$(printf '%s' "$out" | jq -er --arg n "$rmq_node" '[.[] | select(.type == "quorum" and .leader == $n)] | length'); then
   {
-    echo "# HELP rabbitmq_quorum_queue_leaders Quorum queue leaders per RabbitMQ node"
+    echo "# HELP rabbitmq_quorum_queue_leaders Quorum queues whose leader is this node's RabbitMQ"
     echo "# TYPE rabbitmq_quorum_queue_leaders gauge"
-    echo "$out" | jq -r 'map(select(.type=="quorum")) | group_by(.leader)[]
-      | "rabbitmq_quorum_queue_leaders{node=\"\(.[0].leader)\"} \(length)"'
+    echo "rabbitmq_quorum_queue_leaders{node=\"$rmq_node\"} $leaders"
     echo "# HELP rabbitmq_leader_scrape_success 1 if rabbitmqctl list_queues succeeded"
     echo "# TYPE rabbitmq_leader_scrape_success gauge"
     echo "rabbitmq_leader_scrape_success 1"
