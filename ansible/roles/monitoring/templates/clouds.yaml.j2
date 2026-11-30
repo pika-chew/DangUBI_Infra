@@ -8,7 +8,7 @@ clouds:
     auth:
       auth_url: {{ openstack_exporter_auth_url | to_json }}
       username: {{ openstack_exporter_username | to_json }}
-      password: {{ openstack_exporter_password | to_json }}
+      password: {{ openstack_exporter_password | string | to_json }}
       project_name: {{ openstack_exporter_project | to_json }}
       user_domain_name: {{ openstack_exporter_domain | to_json }}
       project_domain_name: {{ openstack_exporter_domain | to_json }}

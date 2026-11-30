@@ -11,7 +11,8 @@
   ansible.builtin.assert:
     that:
       - openstack_exporter_password is defined
-      - openstack_exporter_password | length > 0
+      # 숫자로만 된 비밀번호는 YAML이 정수로 읽으므로 문자열로 바꿔서 검사
+      - openstack_exporter_password | string | length > 0
     fail_msg: "openstack_exporter_password가 없습니다. vault.yml에 vault_openstack_exporter_password를 추가하세요."
   no_log: true
 
