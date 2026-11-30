@@ -97,6 +97,8 @@ services:
       - --os-client-config=/etc/openstack/clouds.yaml
       - --endpoint-type=internal
       - --web.listen-address=:9180
+      # Nova 보안그룹 API(os-security-groups)는 이미 없어져 매번 404. 보안그룹은 Neutron 지표로 수집된다
+      - --disable-metric=nova-security_groups
       - default
     ports:
       - "127.0.0.1:{{ openstack_exporter_port }}:9180"
