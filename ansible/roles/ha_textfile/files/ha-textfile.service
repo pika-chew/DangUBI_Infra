@@ -1,0 +1,7 @@
+# Ansible ha_textfile 롤이 관리하는 파일. 직접 수정하지 말 것
+[Unit]
+Description=Export VIP holder and RabbitMQ leaders for textfile collector
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ha-textfile.sh

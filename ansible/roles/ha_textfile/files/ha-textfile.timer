@@ -1,0 +1,11 @@
+# Ansible ha_textfile 롤이 관리하는 파일. 직접 수정하지 말 것
+[Unit]
+Description=Run ha-textfile every 15s
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
