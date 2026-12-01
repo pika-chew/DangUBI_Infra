@@ -82,6 +82,29 @@ services:
       retries: 5
       start_period: 30s
 
+  # OpenStack API(Kolla 내부 VIP)를 호출해 VM·자원 현황을 내보낸다
+  # ctl 노드 장애 시연 중에도 수집이 끊기지 않도록 ctl 노드가 아닌 이 VM에서 실행한다
+  openstack-exporter:
+    image: {{ openstack_exporter_image }}
+    container_name: openstack-exporter
+    restart: unless-stopped
+    # clouds.yaml(0600) 소유자와 맞춘다. 이미지 기본 사용자에 맡기면 파일을 못 읽는다
+    user: "65534:65534"
+    # clouds.yaml을 현재 폴더에서도 찾는데, 이미지 기본 작업 폴더는 nobody가 열 수 없다
+    working_dir: /etc/openstack
+    logging: *journald
+    command:
+      - --os-client-config=/etc/openstack/clouds.yaml
+      - --endpoint-type=internal
+      - --web.listen-address=:9180
+      # Nova 보안그룹 API(os-security-groups)는 이미 없어져 매번 404. 보안그룹은 Neutron 지표로 수집된다
+      - --disable-metric=nova-security_groups
+      - default
+    ports:
+      - "127.0.0.1:{{ openstack_exporter_port }}:9180"
+    volumes:
+      - {{ monitoring_dir }}/openstack-exporter/clouds.yaml:/etc/openstack/clouds.yaml:ro
+
 networks:
   default:
     driver_opts:

@@ -9,12 +9,28 @@ alertmanager_image: prom/alertmanager:v0.28.1
 grafana_image: grafana/grafana:12.0.2
 # 3.5.x는 structured metadata가 없는 push마다 "negative structured metadata bytes received" 에러를 찍는다 (3.6.0에서 수정)
 loki_image: grafana/loki:3.7.10
+# Kolla 카탈로그에 Cinder가 "block-storage" 타입으로만 등록돼 있다 (volumev3 없음)
+# 1.x(gophercloud v1)는 volumev3만 찾아 Cinder 수집이 실패하므로, gophercloud v2로 옮긴 2.0.0을 쓴다
+# 정식 2.0.0이 나오면 그 버전으로 올린다
+openstack_exporter_image: ghcr.io/openstack-exporter/openstack-exporter:2.0.0-alpha
 
 prometheus_port: 9090
 alertmanager_port: 9093
 grafana_port: 3000
 # Alloy가 로그를 push하는 포트. 보안 그룹에서 K8s 노드·물리 노드 대역만 연다
 loki_port: 3100
+# 같은 VM의 Alloy만 수집하므로 localhost에만 연다
+openstack_exporter_port: 9180
+
+# openstack-exporter가 호출할 OpenStack API. ctl 노드 하나가 죽어도 끊기지 않도록 Kolla 내부 VIP를 쓴다
+# 서비스 카탈로그도 internal 엔드포인트(VIP)를 쓴다 (--endpoint-type internal)
+openstack_exporter_auth_url: http://10.10.0.10:5000/v3
+openstack_exporter_region: RegionOne
+# placement 자원·전체 프로젝트 VM 상태는 admin 권한이 필요하다 (Kolla exporter와 같은 admin 계정)
+openstack_exporter_username: admin
+openstack_exporter_project: admin
+openstack_exporter_domain: Default
+# openstack_exporter_password는 inventory/group_vars/monitoring에서 Vault 값으로 지정
 
 # 로그 보관 기간. Prometheus(30일)와 맞춘다. 운영 전 저장량은 약 81MB/일(압축 후)이라 30일이면 약 2.4GB
 # Loki는 용량 기준 삭제가 없으므로 디스크는 NodeDiskAlmostFull 알림으로 감시한다. 앱 운영 후 저장량을 다시 확인한다
