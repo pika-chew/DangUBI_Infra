@@ -1,3 +1,10 @@
+locals {
+  firehose_policy_bucket_arns = {
+    for name, destination in local.firehose_destinations :
+    name => distinct([aws_s3_bucket.processed.arn, destination.bucket_arn])
+  }
+}
+
 resource "aws_iam_role" "firehose" {
   for_each = local.firehose_destinations
 
@@ -26,7 +33,7 @@ resource "aws_iam_role_policy" "firehose" {
         Sid      = "InspectDestinationBucket"
         Effect   = "Allow"
         Action   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
-        Resource = aws_s3_bucket.processed.arn
+        Resource = local.firehose_policy_bucket_arns[each.key]
       },
       {
         Sid    = "DeliverProcessedRecords"
@@ -34,10 +41,12 @@ resource "aws_iam_role_policy" "firehose" {
         Action = [
           "s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"
         ]
-        Resource = [
-          "${aws_s3_bucket.processed.arn}/${each.value.data_prefix}*",
-          "${aws_s3_bucket.processed.arn}/${each.value.errors_prefix}*"
-        ]
+        Resource = flatten([
+          for bucket_arn in local.firehose_policy_bucket_arns[each.key] : [
+            "${bucket_arn}/${each.value.data_prefix}*",
+            "${bucket_arn}/${each.value.errors_prefix}*"
+          ]
+        ])
       },
       {
         Sid      = "WriteDeliveryLogs"
@@ -57,6 +66,11 @@ resource "time_sleep" "firehose_iam_propagation" {
   triggers = {
     role_arn          = aws_iam_role.firehose[each.key].arn
     trust_policy_hash = sha256(aws_iam_role.firehose[each.key].assume_role_policy)
-    role_policy_hash  = sha256(aws_iam_role_policy.firehose[each.key].policy)
+  }
+
+  lifecycle {
+    # 기존 state의 정책 해시는 무시하고 Terraform의 정책 변경에 맞춰 대기합니다.
+    ignore_changes       = [triggers["role_policy_hash"]]
+    replace_triggered_by = [aws_iam_role_policy.firehose[each.key]]
   }
 }

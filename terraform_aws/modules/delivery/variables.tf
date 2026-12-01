@@ -23,6 +23,16 @@ variable "visibility_timeout_seconds" {
   type        = number
 }
 
+variable "service_firehose_destination" {
+  description = "서비스 Firehose의 S3 대상 버킷과 접두사 시간대. 기본값은 가공 데이터 버킷과 UTC"
+  type = object({
+    bucket_arn = optional(string)
+    time_zone  = optional(string, "UTC")
+  })
+  default  = {}
+  nullable = false
+}
+
 variable "firehose_buffering_size_mib" {
   description = "서비스·CI Firehose의 S3 전달 버퍼 크기 힌트(MiB)"
   type        = number

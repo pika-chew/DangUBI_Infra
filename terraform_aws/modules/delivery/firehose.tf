@@ -4,11 +4,15 @@ locals {
   firehose_destinations = {
     service = {
       stream_name   = "${var.name_prefix}-processed-firehose"
+      bucket_arn    = coalesce(var.service_firehose_destination.bucket_arn, aws_s3_bucket.processed.arn)
+      time_zone     = var.service_firehose_destination.time_zone
       data_prefix   = "firehose/processed/"
       errors_prefix = "firehose-errors/"
     }
     ci = {
       stream_name   = "${var.name_prefix}-processed-ci-firehose"
+      bucket_arn    = aws_s3_bucket.processed.arn
+      time_zone     = "UTC"
       data_prefix   = "firehose/ci/processed/"
       errors_prefix = "firehose/ci/errors/"
     }
@@ -29,9 +33,10 @@ resource "aws_kinesis_firehose_delivery_stream" "processed" {
 
   extended_s3_configuration {
     role_arn            = aws_iam_role.firehose[each.key].arn
-    bucket_arn          = aws_s3_bucket.processed.arn
+    bucket_arn          = each.value.bucket_arn
     prefix              = "${each.value.data_prefix}${local.firehose_time_path}"
     error_output_prefix = "${each.value.errors_prefix}!{firehose:error-output-type}/${local.firehose_time_path}"
+    custom_time_zone    = each.value.time_zone
     buffering_size      = var.firehose_buffering_size_mib
     buffering_interval  = var.firehose_buffering_interval_seconds
     compression_format  = "GZIP"

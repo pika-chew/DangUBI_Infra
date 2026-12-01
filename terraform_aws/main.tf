@@ -1,5 +1,10 @@
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
+
+  service_firehose_destination = local.name_prefix == "ubi-dev" && var.aws_account_id == "821527508076" && var.aws_region == "ap-northeast-2" ? {
+    bucket_arn = "arn:aws:s3:::test-bucket-821527508076-ap-northeast-2-an"
+    time_zone  = "Asia/Seoul"
+  } : null
 }
 
 module "ingestion" {
@@ -39,6 +44,7 @@ module "delivery" {
   visibility_timeout_seconds          = var.sqs_visibility_timeout_seconds
   firehose_buffering_size_mib         = var.firehose_buffering_size_mib
   firehose_buffering_interval_seconds = var.firehose_buffering_interval_seconds
+  service_firehose_destination        = local.service_firehose_destination
   s3_queue_notifications_enabled      = var.s3_queue_notifications_enabled
 }
 
