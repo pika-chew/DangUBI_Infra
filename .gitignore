@@ -19,8 +19,9 @@
 **/.gradle/
 **/build/
 
-# IoT 장치별 개인키·CSR·발급 인증서·연결 설정
-/certificates/
+# IoT 장치 개인키·연결 설정 (CSR과 인증서는 Terraform이 쓰므로 추적)
+**/certificates/*/private-key.pem
+**/certificates/*/connection.json
 
 # 오류 로그
 crash.log
