@@ -112,7 +112,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 | 그룹 | 호스트 | `cluster` 라벨 | 전송 주소 (메트릭 9090 / 로그 3100) | 수집 로그 |
 |---|---|---|---|---|
 | `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
-| `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일 |
+| `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
 | `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·alloy·ssh |
 

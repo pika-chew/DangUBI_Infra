@@ -24,3 +24,7 @@ alloy_kolla_log_services:
   - proxysql
   - openvswitch
   - libvirt
+
+# 호스트 OS의 systemd 서비스 로그(journald). Kolla 컨테이너가 아니라 파일 로그에 없다
+# 무선 업링크(wlo1) 끊김·재연결·인증 실패 원인을 보기 위해 NetworkManager와 wpa_supplicant를 수집
+alloy_journal_units: [NetworkManager.service, wpa_supplicant.service]
