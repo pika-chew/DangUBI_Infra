@@ -94,7 +94,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 - 이미지 버전, 포트, 보관 기간(30일 / 40GB), MTU: `roles/monitoring/defaults/main.yml`
 - 알림 규칙: `roles/monitoring/files/rules/` (Jinja 렌더링 없이 복사)
   - `base.yml`: Watchdog, TargetDown
-  - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통)
+  - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
   - `vault.yml`: Vault sealed 또는 응답 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)

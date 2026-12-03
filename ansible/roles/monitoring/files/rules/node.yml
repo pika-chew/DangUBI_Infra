@@ -74,6 +74,41 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} 무선 업링크(wlo1) 끊김"
 
+      # HostUplinkDown은 2분 넘게 끊겨야 울려, 몇십 초 끊겼다 붙기를 반복하는 경우를 놓친다.
+      # 15분 전과 비교한 끊김 횟수 차이로 본다. increase()는 값을 추정해 3번이 2.x로 나올 수 있어 쓰지 않는다.
+      # 7일 백테스트(2026-11-26~12-03): 4대 동시 1번, os-ctl3 단독 3번 → 주 4번 정도
+      # 15분이 지나면 저절로 풀리는 사건형 (alertmanager slack-event)
+      - alert: HostUplinkFlapping
+        expr: |
+          node_network_carrier_down_changes_total{cluster="openstack", device="wlo1"}
+            - node_network_carrier_down_changes_total{cluster="openstack", device="wlo1"} offset 15m
+          >= 3
+        labels:
+          severity: warning
+          type: event
+        annotations:
+          summary: "{{ $labels.instance }} 무선 업링크(wlo1)가 15분 동안 {{ $value }}번 끊김 (연결 불안정)"
+
+      # 아래 두 규칙은 Alloy wifi 콜렉터(node_wifi_*)가 필요하다 (group_vars/openstack_nodes: alloy_enable_collectors)
+      # 평소 4대 모두 5GHz(5.5~5.7GHz). 2.4GHz로 붙으면 속도가 크게 떨어진다.
+      - alert: WifiBandFallback
+        expr: node_wifi_interface_frequency_hertz{cluster="openstack", device="wlo1"} < 3e9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} 무선(wlo1)이 2.4GHz로 연결됨 ({{ $value | humanize }}Hz), 공유기 5GHz 상태 확인"
+
+      # 순간값은 재연결할 때 -83dBm까지 떨어지므로 5분 평균으로 본다.
+      # 평소 평균 -54~-57dBm, 5분 평균 최저 -61dBm (2026-12-02~03 측정)
+      - alert: WifiWeakSignal
+        expr: avg_over_time(node_wifi_station_signal_dbm{cluster="openstack", device="wlo1"}[5m]) < -70
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} 무선(wlo1) 신호 약함 (5분 평균 {{ $value | printf \"%.0f\" }}dBm)"
+
   - name: collector
     rules:
       # Alloy가 죽거나 전송이 끊기면 up 자체가 오지 않아 TargetDown(up == 0)이 울리지 않는다.
