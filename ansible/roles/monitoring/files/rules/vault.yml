@@ -23,3 +23,26 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} Vault audit 로그 기록 실패. 모든 요청이 거부될 수 있음 (/var/log/vault 디스크·권한 확인)"
           log_query: '{cluster="vault-vm", unit="vault.service"}'
+
+      # 백업 스크립트(vault-backup.timer, 매일 03:00 KST)가 성공할 때만 textfile에 성공 시각을 쓴다.
+      # 하루 한 번 + 랜덤 지연 10분이므로 26시간 넘게 갱신이 없으면 최소 한 번 실패한 것이다.
+      # 백업 토큰은 period 72h라 3일 연속 실패하면 만료되어 다시 만들어야 한다.
+      - alert: VaultBackupStale
+        expr: time() - vault_backup_last_success_timestamp_seconds{cluster="vault-vm"} > 26 * 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault 스냅샷 백업이 {{ $value | humanizeDuration }} 동안 성공하지 않음. 72시간을 넘기면 백업 토큰이 만료됨"
+          log_query: '{cluster="vault-vm", unit="vault-backup.service"}'
+
+      # 성공 기록 자체가 없음: 스크립트가 한 번도 성공하지 못했거나 textfile 수집이 빠진 경우.
+      # vault-vm 전체가 응답하지 않는 경우는 TargetDown이 따로 잡는다.
+      - alert: VaultBackupMissing
+        expr: absent(vault_backup_last_success_timestamp_seconds{cluster="vault-vm"})
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault 백업 성공 메트릭 없음. vault-backup.service 실행 결과와 Alloy textfile 설정(alloy_textfile_directory) 확인"
+          log_query: '{cluster="vault-vm", unit="vault-backup.service"}'

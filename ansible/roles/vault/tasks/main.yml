@@ -253,3 +253,13 @@
     dest: "{{ hashicorp_vault_ca_fetch_dest }}"
     flat: true
   when: hashicorp_vault_ca_fetch_dest | length > 0
+
+# ---------- Raft 스냅샷 백업 ----------
+# 백업만 다시 배포할 때: --tags vault_backup
+- name: Configure Raft snapshot backup
+  ansible.builtin.include_tasks:
+    file: backup.yml
+    apply:
+      tags: vault_backup
+  when: hashicorp_vault_backup_enabled
+  tags: vault_backup

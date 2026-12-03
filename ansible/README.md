@@ -96,7 +96,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
   - `base.yml`: Watchdog, TargetDown
   - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
-  - `vault.yml`: Vault sealed 또는 응답 없음
+  - `vault.yml`: Vault sealed 또는 응답 없음, audit 기록 실패, 스냅샷 백업 26시간 이상 실패·메트릭 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
 - Grafana 데이터소스(Prometheus, Alertmanager): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
 - Prometheus는 `--web.enable-remote-write-receiver`로 Alloy의 remote_write를 받음
@@ -114,7 +114,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 | `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
 | `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
-| `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·alloy·ssh |
+| `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·vault-backup·alloy·ssh |
 
 ```bash
 # 최초 1회: jenkins-vm의 SSH 키를 물리 노드에 등록
@@ -240,10 +240,10 @@ unseal key와 root token이 Ansible 로그·파일에 남지 않도록 자동화
 ssh ubuntu@10.20.0.170
 vault status                      # Initialized false, Sealed true
 
-# unseal key 5개 중 3개로 unseal (Shamir). 출력은 화면에서만 확인하고 파일로 저장하지 않는다
-vault operator init -key-shares=5 -key-threshold=3
+# unseal key 4개 중 2개로 unseal (Shamir). 출력은 화면에서만 확인하고 파일로 저장하지 않는다
+vault operator init -key-shares=4 -key-threshold=2
 
-vault operator unseal             # 서로 다른 키로 3번 반복
+vault operator unseal             # 서로 다른 키로 2번 반복
 vault status                      # Sealed false
 ```
 
@@ -271,6 +271,68 @@ vault audit list
 - 폴더 `/var/log/vault`는 role이 `vault:adm 2750`으로 만듦. Alloy(adm 그룹)가 읽어 Loki로 전송 (`{service="vault", component="audit"}`)
 - logrotate로 매일 로테이션, 7일 보관 (`/etc/logrotate.d/vault-audit`). 로테이션 후 SIGHUP으로 파일을 다시 열며 sealed 되지 않음
 - **audit 파일에 쓰지 못하면 Vault가 요청을 거부**하므로 디스크 여유를 확인
+
+### 백업 (Raft 스냅샷)
+
+매일 03:00(KST) `vault-backup.timer`가 스냅샷을 만들어 로컬 `/var/backups/vault`(최근 7개)와 Swift `vault-backup` 컨테이너에 보관합니다. 스냅샷은 암호화된 상태라 **복원하려면 unseal key가 필요**합니다.
+
+백업 토큰과 Swift 자격증명은 관리자 권한이 필요해 최초 1회 수동으로 만들고, role은 두 파일이 있는지만 확인합니다.
+
+| 파일 (root 0600) | 내용 |
+|---|---|
+| `/etc/vault-backup/token` | policy `raft-snapshot`(`sys/storage/raft/snapshot` read)만 가진 orphan period 토큰 (`-period=72h`). 스크립트가 매일 갱신 |
+| `/etc/vault-backup/swift.env` | `OS_AUTH_TYPE=v3applicationcredential`, `OS_AUTH_URL`, `OS_APPLICATION_CREDENTIAL_ID/SECRET`. access rules로 `vault-backup`의 PUT/GET/HEAD만 허용 |
+
+```bash
+ansible-playbook playbooks/vault.yml --tags vault_backup --check --diff
+ansible-playbook playbooks/vault.yml --tags vault_backup
+
+# vault-vm에서 즉시 1회 실행해 확인
+sudo systemctl start vault-backup.service
+sudo journalctl -u vault-backup.service -n 20 --no-pager
+systemctl list-timers vault-backup.timer
+```
+
+- 시각, 보관 개수, 컨테이너: `roles/vault/defaults/main.yml`의 `hashicorp_vault_backup_*`
+- 성공 시각은 `/var/lib/node_exporter/textfile/vault_backup.prom`에 기록 (`vault_backup_last_success_timestamp_seconds`). Alloy textfile 수집기가 보내고, 26시간 넘게 갱신이 없으면 `VaultBackupStale` 알림
+- Swift 자동 삭제는 쓰지 않음 (object-expirer 없음). 오래된 객체는 관리자가 정리
+- 백업이 3일(72h) 넘게 연속 실패하면 토큰이 만료되므로 토큰을 다시 만든다
+
+### 복원 (새 VM)
+
+vault-vm이 사라졌을 때 Swift의 스냅샷으로 되살립니다. 복원하면 데이터와 함께 **운영 unseal key 설정(4/2)도 돌아오므로**, 복원 전에는 임시 키, 복원 후에는 운영 키를 씁니다.
+
+```bash
+# 1. 새 VM에 Vault 설치 (TLS, audit 폴더 포함). 초기화하지 않은 상태로 뜬다
+ansible-playbook playbooks/vault.yml
+
+# 2. 스냅샷 받기 (Horizon 또는 swift download) 후 vault-vm의 /tmp/restore.snap에 둔다
+
+# 3. 임시 초기화 → 임시 키로 unseal → 임시 root token으로 로그인 (복원하면 사라지는 일회용)
+vault operator init -key-shares=1 -key-threshold=1
+vault operator unseal
+vault login
+
+# 4. 복원. 다른 클러스터의 스냅샷이라 -force. 운영 키 설정으로 바뀌며 sealed 상태가 된다
+vault operator raft snapshot restore -force /tmp/restore.snap
+
+# 5. 스냅샷의 Raft 멤버 목록을 이 노드로 교체 (안 하면 리더 선출이 안 돼 standby에 머문다)
+#    id는 vault.hcl의 node_id(inventory_hostname), address는 cluster_addr의 호스트:포트
+echo '[{"id":"vault-vm","address":"172.16.20.30:8201","non_voter":false}]' \
+  | sudo -u vault tee /opt/vault/data/raft/peers.json >/dev/null
+sudo systemctl restart vault       # 시작할 때 peers.json을 읽고 지운다
+
+# 6. 운영 unseal key 2개로 unseal
+vault operator unseal
+vault operator unseal
+vault status                       # Sealed false, HA Mode active
+sudo shred -u /tmp/restore.snap
+```
+
+- **audit 경로가 없으면 active가 되지 않는다.** 복원된 audit 설정이 `/var/log/vault/audit.log`에 쓰지 못하면 `stopping raft active node`를 반복한다. role이 폴더를 만들므로 1번을 거치면 문제없다
+- **새 VM은 TLS CA를 새로 만든다.** ESO의 ClusterSecretStore `caBundle`(DangUBI_GitOps)과 jenkins-vm의 CA 사본을 새 CA로 바꿔야 클라이언트가 접속된다. 사설 IP가 바뀌면 `server` 주소와 인증서 SAN도 함께 바꾼다
+- 백업 토큰과 Swift 자격증명(`/etc/vault-backup/*`)은 새 VM에 다시 넣는다. 백업 토큰은 스냅샷에 들어 있으므로, 토큰 값이 있으면 그대로 쓸 수 있다
+- 2026-12-03 로컬 Docker에서 Swift 스냅샷으로 복원 테스트 완료 (운영 unseal key로 unseal, 데이터 확인)
 
 ---
 <br>

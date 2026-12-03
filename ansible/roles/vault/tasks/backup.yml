@@ -1,0 +1,82 @@
+---
+# Raft 스냅샷을 매일 만들어 로컬(최근 N개)과 Swift에 보관한다 (systemd timer)
+# 백업 토큰과 Swift 자격증명은 관리자 권한이 필요해 수동으로 만든다 (README "백업" 참고)
+# 이 파일들은 내용을 읽거나 바꾸지 않고 존재 여부만 확인한다
+- name: Install Swift client
+  ansible.builtin.apt:
+    name: python3-swiftclient
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check backup credential files
+  ansible.builtin.stat:
+    path: "{{ hashicorp_vault_backup_config_dir }}/{{ item }}"
+  loop:
+    - token
+    - swift.env
+  register: hashicorp_vault_backup_creds
+
+- name: Verify backup credential files exist
+  ansible.builtin.assert:
+    that: hashicorp_vault_backup_creds.results | selectattr('stat.exists') | list | length == 2
+    fail_msg: >-
+      {{ hashicorp_vault_backup_config_dir }}/token, swift.env가 필요합니다.
+      README의 Vault 백업 준비 절차로 먼저 만드세요.
+
+# 토큰과 Swift 자격증명이 있는 폴더. 안의 파일은 건드리지 않는다
+- name: Restrict backup config directory
+  ansible.builtin.file:
+    path: "{{ hashicorp_vault_backup_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+# 스냅샷은 암호화되어 있지만 root만 읽게 둔다
+- name: Create local snapshot directory
+  ansible.builtin.file:
+    path: "{{ hashicorp_vault_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+# alloy 사용자가 읽을 수 있도록 0755 (스크립트가 만드는 .prom 파일은 0644)
+- name: Create textfile directory
+  ansible.builtin.file:
+    path: "{{ hashicorp_vault_backup_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy backup script
+  ansible.builtin.template:
+    src: vault-backup.sh.j2
+    dest: /usr/local/sbin/vault-backup
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Deploy backup systemd service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - vault-backup.service
+    - vault-backup.timer
+  register: hashicorp_vault_backup_units
+
+# 유닛 파일이 바뀌면 daemon-reload 후 timer를 재시작해야 새 시각이 적용된다
+# --check에서는 유닛 파일이 실제로 써지지 않아 systemd가 timer를 찾지 못하므로 건너뛴다
+- name: Ensure backup timer is enabled and running
+  ansible.builtin.systemd:
+    name: vault-backup.timer
+    enabled: true
+    state: "{{ 'restarted' if hashicorp_vault_backup_units.changed else 'started' }}"
+    daemon_reload: "{{ hashicorp_vault_backup_units.changed }}"
+  when: not (ansible_check_mode and hashicorp_vault_backup_units.changed)
