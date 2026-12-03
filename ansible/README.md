@@ -96,7 +96,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
   - `base.yml`: Watchdog, TargetDown
   - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
-  - `vault.yml`: Vault sealed 또는 응답 없음
+  - `vault.yml`: Vault sealed 또는 응답 없음, audit 기록 실패, 스냅샷 백업 26시간 이상 실패·메트릭 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
 - Grafana 데이터소스(Prometheus, Alertmanager): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
 - Prometheus는 `--web.enable-remote-write-receiver`로 Alloy의 remote_write를 받음
@@ -114,7 +114,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 | `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
 | `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
-| `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·alloy·ssh |
+| `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·vault-backup·alloy·ssh |
 
 ```bash
 # 최초 1회: jenkins-vm의 SSH 키를 물리 노드에 등록
@@ -293,7 +293,7 @@ systemctl list-timers vault-backup.timer
 ```
 
 - 시각, 보관 개수, 컨테이너: `roles/vault/defaults/main.yml`의 `hashicorp_vault_backup_*`
-- 성공 시각은 `/var/lib/node_exporter/textfile/vault_backup.prom`에 기록 (`vault_backup_last_success_timestamp_seconds`)
+- 성공 시각은 `/var/lib/node_exporter/textfile/vault_backup.prom`에 기록 (`vault_backup_last_success_timestamp_seconds`). Alloy textfile 수집기가 보내고, 26시간 넘게 갱신이 없으면 `VaultBackupStale` 알림
 - Swift 자동 삭제는 쓰지 않음 (object-expirer 없음). 오래된 객체는 관리자가 정리
 - 백업이 3일(72h) 넘게 연속 실패하면 토큰이 만료되므로 토큰을 다시 만든다
 

@@ -10,7 +10,11 @@ hashicorp_vault_tls_extra_sans:
 alloy_cluster: vault-vm
 alloy_remote_write_url: http://172.16.20.20:9090/api/v1/write
 alloy_loki_url: http://172.16.20.20:3100/loki/api/v1/push
-alloy_journal_units: [vault.service, alloy.service, ssh.service]
+alloy_journal_units: [vault.service, vault-backup.service, alloy.service, ssh.service]
+
+# 백업 스크립트가 쓰는 성공 시각 메트릭(.prom)을 호스트 메트릭과 함께 보낸다
+# roles/vault의 hashicorp_vault_backup_textfile_dir와 같은 값
+alloy_textfile_directory: /var/lib/node_exporter/textfile
 
 # OS 호스트명(vault)이 VM 이름과 달라 instance 라벨을 vault-vm으로 맞춘다
 alloy_instance: "{{ inventory_hostname }}"
