@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Vault Raft snapshot backup to Swift
+Wants=network-online.target
+After=network-online.target vault.service
+
+[Service]
+Type=oneshot
+# OS_AUTH_TYPE, OS_AUTH_URL, OS_APPLICATION_CREDENTIAL_ID/SECRET (수동 생성, root 0600)
+EnvironmentFile={{ hashicorp_vault_backup_config_dir }}/swift.env
+ExecStart=/usr/local/sbin/vault-backup
+# 스냅샷 폴더와 textfile 폴더에만 쓸 수 있게 제한한다
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ hashicorp_vault_backup_dir }} {{ hashicorp_vault_backup_textfile_dir }}

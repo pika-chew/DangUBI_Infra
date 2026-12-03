@@ -271,6 +271,32 @@ vault audit list
 - logrotate로 매일 로테이션, 7일 보관 (`/etc/logrotate.d/vault-audit`). 로테이션 후 SIGHUP으로 파일을 다시 열며 sealed 되지 않음
 - **audit 파일에 쓰지 못하면 Vault가 요청을 거부**하므로 디스크 여유를 확인
 
+### 백업 (Raft 스냅샷)
+
+매일 03:00(KST) `vault-backup.timer`가 스냅샷을 만들어 로컬 `/var/backups/vault`(최근 7개)와 Swift `vault-backup` 컨테이너에 보관합니다. 스냅샷은 암호화된 상태라 **복원하려면 unseal key가 필요**합니다.
+
+백업 토큰과 Swift 자격증명은 관리자 권한이 필요해 최초 1회 수동으로 만들고, role은 두 파일이 있는지만 확인합니다.
+
+| 파일 (root 0600) | 내용 |
+|---|---|
+| `/etc/vault-backup/token` | policy `raft-snapshot`(`sys/storage/raft/snapshot` read)만 가진 orphan period 토큰 (`-period=72h`). 스크립트가 매일 갱신 |
+| `/etc/vault-backup/swift.env` | `OS_AUTH_TYPE=v3applicationcredential`, `OS_AUTH_URL`, `OS_APPLICATION_CREDENTIAL_ID/SECRET`. access rules로 `vault-backup`의 PUT/GET/HEAD만 허용 |
+
+```bash
+ansible-playbook playbooks/vault.yml --tags vault_backup --check --diff
+ansible-playbook playbooks/vault.yml --tags vault_backup
+
+# vault-vm에서 즉시 1회 실행해 확인
+sudo systemctl start vault-backup.service
+sudo journalctl -u vault-backup.service -n 20 --no-pager
+systemctl list-timers vault-backup.timer
+```
+
+- 시각, 보관 개수, 컨테이너: `roles/vault/defaults/main.yml`의 `hashicorp_vault_backup_*`
+- 성공 시각은 `/var/lib/node_exporter/textfile/vault_backup.prom`에 기록 (`vault_backup_last_success_timestamp_seconds`)
+- Swift 자동 삭제는 쓰지 않음 (object-expirer 없음). 오래된 객체는 관리자가 정리
+- 백업이 3일(72h) 넘게 연속 실패하면 토큰이 만료되므로 토큰을 다시 만든다
+
 ---
 <br>
 

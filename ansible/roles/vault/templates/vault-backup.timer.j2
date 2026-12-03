@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Run Vault snapshot backup daily
+
+[Timer]
+OnCalendar={{ hashicorp_vault_backup_on_calendar }}
+# VM이 꺼져 있어 놓친 실행은 켜진 뒤 바로 한다
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Vault Raft 스냅샷 백업: 토큰 갱신 → 스냅샷 → Swift 업로드 → 로컬 정리 → 성공 시각 기록
+# vault-backup.service가 실행한다. Swift 자격증명(OS_*)은 EnvironmentFile로 들어온다
+# 한 단계라도 실패하면 중단하므로 성공 시각이 갱신되지 않고 VaultBackupStale 알림이 울린다
+set -euo pipefail
+umask 077
+
+export VAULT_ADDR="https://127.0.0.1:{{ hashicorp_vault_api_port }}"
+export VAULT_CACERT="{{ hashicorp_vault_tls_ca_cert }}"
+VAULT_TOKEN="$(cat "{{ hashicorp_vault_backup_config_dir }}/token")"
+export VAULT_TOKEN
+
+backup_dir="{{ hashicorp_vault_backup_dir }}"
+keep={{ hashicorp_vault_backup_keep }}
+container="{{ hashicorp_vault_backup_swift_container }}"
+prom="{{ hashicorp_vault_backup_textfile_dir }}/vault_backup.prom"
+
+name="vault-$(date -u +%Y%m%dT%H%M%SZ).snap"
+file="${backup_dir}/${name}"
+
+# 1. 백업 토큰은 period 토큰이라 갱신하면 유효기간이 다시 늘어난다
+vault token renew >/dev/null
+
+# 2. 스냅샷 (Vault가 일관된 시점으로 만들어 준다. 서비스는 멈추지 않는다)
+vault operator raft snapshot save "$file"
+
+# 3. Swift 업로드. 컨테이너 PUT 권한이 없으므로 컨테이너 생성은 건너뛴다
+swift upload "$container" "$file" --object-name "$name" --skip-container-put >/dev/null
+
+# 4. 로컬에는 최근 keep개만 남긴다 (업로드에 실패하면 여기까지 오지 않아 파일이 남는다)
+ls -1t "$backup_dir"/vault-*.snap | tail -n +"$((keep + 1))" | xargs -r rm -f --
+
+# 5. 성공 시각과 크기. 임시 파일에 쓴 뒤 mv로 바꿔서 Alloy가 쓰는 중인 파일을 읽지 않게 한다
+cat > "${prom}.tmp" <<EOF
+# HELP vault_backup_last_success_timestamp_seconds Last successful Vault snapshot upload (unix time).
+# TYPE vault_backup_last_success_timestamp_seconds gauge
+vault_backup_last_success_timestamp_seconds $(date +%s)
+# HELP vault_backup_last_size_bytes Size of the last uploaded Vault snapshot.
+# TYPE vault_backup_last_size_bytes gauge
+vault_backup_last_size_bytes $(stat -c %s "$file")
+EOF
+chmod 0644 "${prom}.tmp"
+mv "${prom}.tmp" "$prom"
+
+echo "uploaded ${container}/${name} ($(stat -c %s "$file") bytes)"
