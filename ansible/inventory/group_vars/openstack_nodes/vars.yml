@@ -28,3 +28,7 @@ alloy_kolla_log_services:
 # 호스트 OS의 systemd 서비스 로그(journald). Kolla 컨테이너가 아니라 파일 로그에 없다
 # 무선 업링크(wlo1) 끊김·재연결·인증 실패 원인을 보기 위해 NetworkManager와 wpa_supplicant를 수집
 alloy_journal_units: [NetworkManager.service, wpa_supplicant.service]
+
+# 무선(wlo1) 연결 품질: 주파수(5GHz/2.4GHz), 신호 세기, 비컨 손실, 재전송 (node_wifi_*)
+# alloy 사용자 권한으로 nl80211을 조회한다 (확인: sudo -u alloy iw dev wlo1 station dump)
+alloy_enable_collectors: [wifi]

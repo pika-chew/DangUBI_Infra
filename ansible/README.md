@@ -94,7 +94,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 - 이미지 버전, 포트, 보관 기간(30일 / 40GB), MTU: `roles/monitoring/defaults/main.yml`
 - 알림 규칙: `roles/monitoring/files/rules/` (Jinja 렌더링 없이 복사)
   - `base.yml`: Watchdog, TargetDown
-  - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통)
+  - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
   - `vault.yml`: Vault sealed 또는 응답 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
@@ -133,6 +133,7 @@ ansible-playbook playbooks/alloy.yml --limit jenkins,vault
 - 설정 파일: `/etc/alloy/config.alloy` (배포 전 `alloy fmt`로 문법 검사)
 - 외부 exporter 수집: 호스트별 `alloy_scrape_jobs`(`inventory/hosts.yml`)에 지정한 주소를 scrape. `instance` 라벨은 호스트명
   - OpenStack 노드는 Kolla-Ansible이 띄운 exporter를 수집 (아래 표)
+- 기본으로 꺼진 콜렉터 추가: `alloy_enable_collectors`. 물리 노드는 `wifi`(무선 주파수·신호 세기·비컨 손실, `node_wifi_*`)
 - 네트워크 메트릭에서 가상 인터페이스(docker veth, OpenStack tap/qvo/qvb/qbr) 제외: `alloy_netdev_device_exclude`
 - 디버깅 UI: `127.0.0.1:12345` (외부 미노출, `ssh -L 12345:localhost:12345`로 접속)
 - `instance` 라벨은 기본이 OS 호스트명. VM 이름과 다르면 `alloy_instance`로 지정 (vault-vm)

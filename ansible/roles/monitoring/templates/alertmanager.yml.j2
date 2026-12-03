@@ -47,6 +47,11 @@ inhibit_rules:
     target_matchers: ['alertname = "TargetDown"']
     equal: [cluster, instance, job]
 
+  # 무선이 아예 끊겨 있으면(critical) 같은 노드의 끊김 반복(warning)은 보내지 않는다
+  - source_matchers: ['alertname = "HostUplinkDown"']
+    target_matchers: ['alertname = "HostUplinkFlapping"']
+    equal: [cluster, instance]
+
 # title_link: 기본값은 내부 주소(http://alertmanager:9093)라 브라우저에서 열리지 않으므로 링크를 뺀다
 receivers:
   - name: "null"

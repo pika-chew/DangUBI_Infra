@@ -2,6 +2,11 @@
 
 // 호스트 메트릭 (CPU, 메모리, 디스크, 네트워크)
 prometheus.exporter.unix "host" {
+{% if alloy_enable_collectors %}
+  // 기본으로 꺼진 콜렉터를 추가로 켠다 (기본 콜렉터는 유지)
+  enable_collectors = [{% for collector in alloy_enable_collectors %}"{{ collector }}"{{ ', ' if not loop.last }}{% endfor %}]
+
+{% endif %}
   netdev {
     device_exclude = "{{ alloy_netdev_device_exclude }}"
   }
