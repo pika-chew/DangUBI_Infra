@@ -239,10 +239,10 @@ unseal key와 root token이 Ansible 로그·파일에 남지 않도록 자동화
 ssh ubuntu@10.20.0.170
 vault status                      # Initialized false, Sealed true
 
-# unseal key 5개 중 3개로 unseal (Shamir). 출력은 화면에서만 확인하고 파일로 저장하지 않는다
-vault operator init -key-shares=5 -key-threshold=3
+# unseal key 4개 중 2개로 unseal (Shamir). 출력은 화면에서만 확인하고 파일로 저장하지 않는다
+vault operator init -key-shares=4 -key-threshold=2
 
-vault operator unseal             # 서로 다른 키로 3번 반복
+vault operator unseal             # 서로 다른 키로 2번 반복
 vault status                      # Sealed false
 ```
 
@@ -296,6 +296,42 @@ systemctl list-timers vault-backup.timer
 - 성공 시각은 `/var/lib/node_exporter/textfile/vault_backup.prom`에 기록 (`vault_backup_last_success_timestamp_seconds`). Alloy textfile 수집기가 보내고, 26시간 넘게 갱신이 없으면 `VaultBackupStale` 알림
 - Swift 자동 삭제는 쓰지 않음 (object-expirer 없음). 오래된 객체는 관리자가 정리
 - 백업이 3일(72h) 넘게 연속 실패하면 토큰이 만료되므로 토큰을 다시 만든다
+
+### 복원 (새 VM)
+
+vault-vm이 사라졌을 때 Swift의 스냅샷으로 되살립니다. 복원하면 데이터와 함께 **운영 unseal key 설정(4/2)도 돌아오므로**, 복원 전에는 임시 키, 복원 후에는 운영 키를 씁니다.
+
+```bash
+# 1. 새 VM에 Vault 설치 (TLS, audit 폴더 포함). 초기화하지 않은 상태로 뜬다
+ansible-playbook playbooks/vault.yml
+
+# 2. 스냅샷 받기 (Horizon 또는 swift download) 후 vault-vm의 /tmp/restore.snap에 둔다
+
+# 3. 임시 초기화 → 임시 키로 unseal → 임시 root token으로 로그인 (복원하면 사라지는 일회용)
+vault operator init -key-shares=1 -key-threshold=1
+vault operator unseal
+vault login
+
+# 4. 복원. 다른 클러스터의 스냅샷이라 -force. 운영 키 설정으로 바뀌며 sealed 상태가 된다
+vault operator raft snapshot restore -force /tmp/restore.snap
+
+# 5. 스냅샷의 Raft 멤버 목록을 이 노드로 교체 (안 하면 리더 선출이 안 돼 standby에 머문다)
+#    id는 vault.hcl의 node_id(inventory_hostname), address는 cluster_addr의 호스트:포트
+echo '[{"id":"vault-vm","address":"172.16.20.30:8201","non_voter":false}]' \
+  | sudo -u vault tee /opt/vault/data/raft/peers.json >/dev/null
+sudo systemctl restart vault       # 시작할 때 peers.json을 읽고 지운다
+
+# 6. 운영 unseal key 2개로 unseal
+vault operator unseal
+vault operator unseal
+vault status                       # Sealed false, HA Mode active
+sudo shred -u /tmp/restore.snap
+```
+
+- **audit 경로가 없으면 active가 되지 않는다.** 복원된 audit 설정이 `/var/log/vault/audit.log`에 쓰지 못하면 `stopping raft active node`를 반복한다. role이 폴더를 만들므로 1번을 거치면 문제없다
+- **새 VM은 TLS CA를 새로 만든다.** ESO의 ClusterSecretStore `caBundle`(DangUBI_GitOps)과 jenkins-vm의 CA 사본을 새 CA로 바꿔야 클라이언트가 접속된다. 사설 IP가 바뀌면 `server` 주소와 인증서 SAN도 함께 바꾼다
+- 백업 토큰과 Swift 자격증명(`/etc/vault-backup/*`)은 새 VM에 다시 넣는다. 백업 토큰은 스냅샷에 들어 있으므로, 토큰 값이 있으면 그대로 쓸 수 있다
+- 2026-12-03 로컬 Docker에서 Swift 스냅샷으로 복원 테스트 완료 (운영 unseal key로 unseal, 데이터 확인)
 
 ---
 <br>
