@@ -18,6 +18,16 @@ output "raw_bucket_name" {
   value       = module.archive.bucket_name
 }
 
+output "customer_score_table_name" {
+  description = "고객 점수 조회용 DynamoDB 테이블 이름"
+  value       = module.query.customer_score_table_name
+}
+
+output "customer_score_table_arn" {
+  description = "고객 점수 조회용 DynamoDB 테이블 ARN"
+  value       = module.query.customer_score_table_arn
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

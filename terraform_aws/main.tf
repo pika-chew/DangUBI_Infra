@@ -61,6 +61,12 @@ module "processing" {
   delivery_destinations = module.delivery.lambda_destinations
 }
 
+module "query" {
+  source = "./modules/query"
+
+  name_prefix = local.name_prefix
+}
+
 module "monitoring" {
   source = "./modules/monitoring"
 
