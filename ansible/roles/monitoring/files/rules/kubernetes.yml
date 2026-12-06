@@ -135,7 +135,7 @@ groups:
       - alert: KubeAPIErrorsHigh
         expr: |
           sum by (instance) (rate(apiserver_request_total{code=~"5.."}[5m]))
-            / sum by (instance) (rate(apiserverequest_total[5m])) * 100 > 5
+            / sum by (instance) (rate(apiserver_request_total[5m])) * 100 > 5
         for: 10m
         labels:
           severity: warning
