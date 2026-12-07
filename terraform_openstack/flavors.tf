@@ -20,3 +20,11 @@ resource "openstack_compute_flavor_v2" "expansion" {
   disk        = each.value.disk
   extra_specs = try(each.value.extra_specs, null)
 }
+
+# Keep expansion flavors private and let the ubi project use and look them up.
+resource "openstack_compute_flavor_access_v2" "expansion_ubi" {
+  for_each = openstack_compute_flavor_v2.expansion
+
+  flavor_id = each.value.id
+  tenant_id = data.openstack_identity_project_v3.projects["ubi"].id
+}
