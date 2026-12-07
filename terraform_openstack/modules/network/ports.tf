@@ -16,6 +16,21 @@ locals {
       mac_address    = "fa:16:3e:a5:f5:d2"
       security_group = "sg-vault"
     }
+    "observability-2-port" = {
+      fixed_ip       = "172.16.20.21"
+      mac_address    = null
+      security_group = "sg-obs"
+    }
+    "vault-2-port" = {
+      fixed_ip       = "172.16.20.31"
+      mac_address    = null
+      security_group = "sg-vault"
+    }
+    "vault-3-port" = {
+      fixed_ip       = "172.16.20.32"
+      mac_address    = null
+      security_group = "sg-vault"
+    }
   }
 
   # 각 포트에는 공통 SSH 그룹과 서비스별 그룹을 적용합니다.

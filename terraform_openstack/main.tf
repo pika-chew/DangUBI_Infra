@@ -18,7 +18,7 @@ module "compute" {
 
   instance_ports = module.network.instance_ports
 
-  # 생성·운영에 필요한 이미지와 Flavor는 이름으로 조회하며 import 여부와 무관합니다.
+  # 기존 VM은 루트 디스크를 줄이는 resize를 피하기 위해 현재 Flavor를 사용합니다.
   ubuntu_image_id          = data.openstack_images_image_v2.ubuntu.id
   observability_flavor_id  = data.openstack_compute_flavor_v2.flavors["observability"].id
   vault_flavor_id          = data.openstack_compute_flavor_v2.flavors["vault"].id
@@ -26,4 +26,7 @@ module "compute" {
   k8s_control_flavor_id    = data.openstack_compute_flavor_v2.flavors["k8s_control"].id
   k8s_worker_flavor_id     = data.openstack_compute_flavor_v2.flavors["k8s_worker"].id
   k8s_worker_cmp_flavor_id = data.openstack_compute_flavor_v2.flavors["k8s_worker_cmp"].id
+
+  expansion_flavor_ids     = { for role, flavor in openstack_compute_flavor_v2.expansion : role => flavor.id }
+  cmp2_hypervisor_hostname = var.cmp2_hypervisor_hostname
 }

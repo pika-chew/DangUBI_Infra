@@ -13,6 +13,10 @@ locals {
       fixed_ip    = "172.16.10.201"
       mac_address = "fa:16:3e:a8:33:a6"
     }
+    "postgresql-ro-vip" = {
+      fixed_ip    = "172.16.10.203"
+      mac_address = "fa:16:3e:76:8f:70"
+    }
   }
   vip_port_security_group_ids = toset([data.openstack_networking_secgroup_v2.vip_default.id])
 }

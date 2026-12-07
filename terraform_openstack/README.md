@@ -101,9 +101,23 @@ Keystone 프로젝트 조회, Glance 이미지 조회, Nova Flavor 조회 권한
 VM은 네트워크 모듈에서 관리하는 포트 UUID를 사용하며, 사용자 정의 보안 그룹은 포트에서 참조합니다.
 기존 VM의 state에 포트 UUID가 비어 있어도 연결을 교체하지 않으며, Nova가 반환한 MAC으로 연결을 검증합니다.
 
+## 기존 PostgreSQL VIP와 Grafana 접속 규칙 인수
+
+운영에 이미 있는 `postgresql-ro-vip`(`172.16.10.203`) 예약 포트와 `sg-k8s`의
+`172.16.20.20/32 → TCP 5432` 규칙은 CMP2 증설 적용 전에 운영 state에 등록합니다.
+CTL1에서 `openstack port show postgresql-ro-vip`와 `openstack security group rule list sg-k8s`로 UUID를 확인하고,
+CMP1의 초기화된 Terraform 작업 폴더에서 state에 없는 항목만 인수합니다.
+
+```bash
+terraform import 'module.network.openstack_networking_port_v2.vip_ports["postgresql-ro-vip"]' '<포트 UUID>'
+terraform import 'module.network.openstack_networking_secgroup_rule_v2.rules["sg-k8s/ingress-5432-observability"]' '<규칙 UUID>'
+```
+
+인수 후 plan에서 두 리소스의 생성 또는 교체가 없고, Worker 5 포트에 VIP 허용 주소 쌍이 포함됐는지 확인합니다.
+
 ## 기존 리소스를 처음 인수할 때
 
-기존 state가 있는 현재 환경에서는 이 절차가 필요하지 않습니다.
+다음 절차는 환경 전체를 처음 인수할 때 사용합니다.
 같은 리소스를 관리하는 다른 state나 CI 실행이 없는지 먼저 확인하고, 대상 리소스가 아직 등록되지 않은 경우에만 사용합니다.
 보안 그룹 규칙도 처음 등록한다면 Horizon에서 확인한 UUID를 `security-group-rules.import.tfvars`의 `security_group_rule_import_ids`에 넣습니다.
 
@@ -119,13 +133,7 @@ VM UUID는 VM 포트의 연결 정보에서, 보안 규칙 UUID는 인수용 파
 포트가 VM에 연결되지 않았거나 연결 VM의 이름이 예상과 다르면 계획을 중단합니다.
 누락·중복 조회나 연결 불일치를 해결하기 전에는 apply하지 마세요.
 
-state가 비어 있고 모든 기존 리소스가 코드와 일치한다면 기대 결과는 다음과 같습니다.
-
-```text
-Plan: 91 to import, 0 to add, 0 to change, 0 to destroy.
-```
-
-부분적으로 등록된 state라면 import 개수는 미등록 리소스 수만큼 줄어듭니다.
+기존 리소스의 인수와 증설 리소스의 생성이 계획됩니다. 인수 개수는 state에 아직 등록되지 않은 기존 리소스 수에 따라 달라집니다.
 계획을 검토한 뒤 적용하고, 이후에는 기본값 `import_existing=false`로 운영합니다.
 
 ```bash
