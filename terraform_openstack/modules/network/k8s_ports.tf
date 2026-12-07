@@ -9,7 +9,10 @@ locals {
   ]))
 
   # MetalLB가 모든 워커에서 PostgreSQL 읽기 전용 VIP를 광고할 수 있습니다.
-  k8s_worker_allowed_addresses = ["172.16.10.192/26", "172.16.10.203"]
+  k8s_worker_allowed_addresses = [
+    "172.16.10.192/26",
+    local.vip_ports["postgresql-ro-vip"].fixed_ip,
+  ]
 
   # 기존 포트는 현재 MAC을 사용하고 신규 포트의 MAC은 Neutron이 배정합니다.
   k8s_ports = {

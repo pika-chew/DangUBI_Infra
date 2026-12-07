@@ -87,7 +87,7 @@ data "openstack_networking_port_v2" "existing" {
 
 # 예약 포트는 VM에 연결되지 않으므로 Nova VM 조회 대상에 포함하지 않습니다.
 data "openstack_networking_port_v2" "vip_ports" {
-  for_each = var.import_existing ? toset(["k8s-api-vip", "query-vip", "argo-vip"]) : toset([])
+  for_each = var.import_existing ? toset(["k8s-api-vip", "query-vip", "argo-vip", "postgresql-ro-vip"]) : toset([])
 
   name       = each.key
   project_id = data.openstack_identity_project_v3.projects["ubi"].id

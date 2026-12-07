@@ -63,6 +63,11 @@ locals {
         port             = 8080
         remote_ip_prefix = "10.20.0.0/24"
       }
+      "ingress-5432-observability" = {
+        protocol         = "tcp"
+        port             = 5432
+        remote_ip_prefix = "172.16.20.20/32"
+      }
       "ingress-9100-observability" = {
         protocol         = "tcp"
         port             = 9100

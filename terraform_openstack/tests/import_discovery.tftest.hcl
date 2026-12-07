@@ -9,6 +9,9 @@ mock_provider "openstack" {
   mock_data "openstack_compute_flavor_v2" {
     defaults = { id = "mock-flavor" }
   }
+  mock_data "openstack_networking_port_v2" {
+    defaults = { device_id = "" }
+  }
 }
 
 run "operation_skips_import_discovery" {
@@ -30,7 +33,7 @@ run "operation_skips_import_discovery" {
   }
 }
 
-run "import_discovery_only_reads_existing_floating_ips_and_security_groups" {
+run "import_discovery_only_reads_existing_network_resources" {
   command = plan
 
   variables {
@@ -41,6 +44,7 @@ run "import_discovery_only_reads_existing_floating_ips_and_security_groups" {
     # 조회 범위를 검증하고 실제 인수 대상 리소스는 plan 대상에서 제외합니다.
     target = [
       data.openstack_networking_floatingip_v2.existing,
+      data.openstack_networking_port_v2.vip_ports,
       data.openstack_networking_secgroup_v2.existing,
     ]
   }
@@ -52,6 +56,13 @@ run "import_discovery_only_reads_existing_floating_ips_and_security_groups" {
       "10.20.0.130", "10.20.0.140", "10.20.0.150", "10.20.0.160", "10.20.0.170",
     ])
     error_message = "Floating IP 인수 조회에는 기존 주소 13개만 포함되어야 합니다."
+  }
+
+  assert {
+    condition = toset(keys(data.openstack_networking_port_v2.vip_ports)) == toset([
+      "k8s-api-vip", "query-vip", "argo-vip", "postgresql-ro-vip",
+    ])
+    error_message = "VIP 포트 인수 조회에 기존 PostgreSQL VIP 예약 포트가 포함되어야 합니다."
   }
 
   assert {
