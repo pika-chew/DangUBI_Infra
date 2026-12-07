@@ -5,7 +5,19 @@ locals {
     "egress-ipv6" = { direction = "egress", ethertype = "IPv6" }
   }
 
-  # Horizon에서 확인한 IPv4 수신 규칙입니다. port는 단일 목적지 포트입니다.
+  # Observability 2의 메트릭·로그 수집을 허용할 출발지입니다.
+  observability_expansion_sources = {
+    "openstack-ctl1" = { remote_ip_prefix = "10.20.0.2/32" }
+    "openstack-ctl2" = { remote_ip_prefix = "10.20.0.3/32" }
+    "openstack-ctl3" = { remote_ip_prefix = "10.20.0.4/32" }
+    "openstack-cmp1" = { remote_ip_prefix = "10.20.0.5/32" }
+    "k8s"            = { remote_group = "sg-k8s" }
+    "jenkins"        = { remote_group = "sg-jenkins" }
+    "vault"          = { remote_group = "sg-vault" }
+    "vault-new"      = { remote_group = "sg-vault-expansion" }
+  }
+
+  # port는 단일 목적지 포트입니다.
   security_group_ingress_rules = {
     "sg-argocd" = {
       "ingress-https-external" = {
@@ -54,6 +66,11 @@ locals {
         protocol         = "tcp"
         port             = 9100
         remote_ip_prefix = "172.16.20.20/32"
+      }
+      "ingress-9100-observability-2" = {
+        protocol     = "tcp"
+        port         = 9100
+        remote_group = "sg-obs-expansion"
       }
       "ingress-16443-ops" = {
         protocol         = "tcp"
@@ -137,12 +154,28 @@ locals {
         remote_ip_prefix = "172.16.20.10/32"
         description      = "jenkins-vm -> Prometheus"
       }
+      "ingress-loki-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 3100
+        remote_group = "sg-vault-expansion"
+      }
+      "ingress-prometheus-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 9090
+        remote_group = "sg-vault-expansion"
+      }
       "ingress-alertmanager-external" = {
         protocol         = "tcp"
         port             = 9093
         remote_ip_prefix = "10.20.0.0/24"
       }
     }
+    "sg-obs-expansion" = merge([
+      for service, port in { loki = 3100, prometheus = 9090 } : {
+        for name, source in local.observability_expansion_sources :
+        "ingress-${service}-${name}" => merge({ protocol = "tcp", port = port }, source)
+      }
+    ]...)
     "sg-ssh" = {
       "ingress-icmp" = {
         protocol         = "icmp"
@@ -164,6 +197,43 @@ locals {
         protocol     = "tcp"
         port         = 8200
         remote_group = "sg-k8s"
+      }
+      "ingress-8200-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 8200
+        remote_group = "sg-vault-expansion"
+      }
+      "ingress-8201-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 8201
+        remote_group = "sg-vault-expansion"
+      }
+    }
+    "sg-vault-expansion" = {
+      "ingress-8200-k8s" = {
+        protocol     = "tcp"
+        port         = 8200
+        remote_group = "sg-k8s"
+      }
+      "ingress-8200-vault" = {
+        protocol     = "tcp"
+        port         = 8200
+        remote_group = "sg-vault"
+      }
+      "ingress-8200-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 8200
+        remote_group = "sg-vault-expansion"
+      }
+      "ingress-8201-vault" = {
+        protocol     = "tcp"
+        port         = 8201
+        remote_group = "sg-vault"
+      }
+      "ingress-8201-vault-expansion" = {
+        protocol     = "tcp"
+        port         = 8201
+        remote_group = "sg-vault-expansion"
       }
     }
   }
@@ -192,7 +262,7 @@ resource "openstack_networking_secgroup_rule_v2" "rules" {
   remote_ip_prefix  = try(each.value.remote_ip_prefix, null)
   description       = try(each.value.description, null)
 
-  # Vault의 Kubernetes 접근 규칙은 CIDR 대신 sg-k8s에 속한 포트를 허용합니다.
+  # 그룹 기반 규칙은 해당 그룹에 속한 포트에서 오는 트래픽을 허용합니다.
   remote_group_id = try(each.value.remote_group, null) == null ? null : openstack_networking_secgroup_v2.groups[each.value.remote_group].id
 
   lifecycle {

@@ -4,7 +4,7 @@ locals {
 }
 
 resource "openstack_networking_secgroup_v2" "groups" {
-  for_each = local.existing_security_group_names
+  for_each = setunion(local.existing_security_group_names, keys(local.security_group_ingress_rules))
 
   name        = each.key
   description = each.key
