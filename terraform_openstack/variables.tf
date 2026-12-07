@@ -48,6 +48,7 @@ variable "flavor_names" {
   }
 }
 
+# TODO: CMP2 연결 후 Nova의 nova AZ에서 컴퓨트 서비스 활성 상태와 실제 하이퍼바이저 이름을 확인합니다.
 variable "cmp2_hypervisor_hostname" {
   description = "nova AZ에서 CMP2에 배치할 때 사용할 정확한 Nova 하이퍼바이저 호스트명입니다."
   type        = string

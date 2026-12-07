@@ -17,6 +17,7 @@ locals {
   }
 
   # 운영 SSH 경로에 필요한 증설 VM의 주소입니다.
+  # TODO: CMP2 연결 후 운영 plan 전에 신규 고정 IP와 Floating IP가 비어 있는지 확인합니다.
   floating_ip_ports = merge(local.existing_floating_ip_ports, {
     "10.20.0.125" = "k8s-worker5-port"
     "10.20.0.141" = "observability-2-port"

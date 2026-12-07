@@ -6,6 +6,7 @@ locals {
   }
 
   # Observability 2의 메트릭·로그 수집을 허용할 출발지입니다.
+  # TODO: CMP2 연결 후 10.20.0.141로 가는 실제 출발지 IP를 확인해 /32로 등록합니다.
   observability_expansion_sources = {
     "openstack-ctl1" = { remote_ip_prefix = "10.20.0.2/32" }
     "openstack-ctl2" = { remote_ip_prefix = "10.20.0.3/32" }
@@ -119,6 +120,7 @@ locals {
         remote_ip_prefix = "10.20.0.4/32"
         description      = "물리노드 -> Loki"
       }
+      # TODO: CMP2 Alloy가 기본 수집 주소인 10.20.0.140으로 전송하면 여기에 Loki 3100 출발지 /32도 등록합니다.
       "ingress-loki-k8s" = {
         protocol         = "tcp"
         port             = 3100
