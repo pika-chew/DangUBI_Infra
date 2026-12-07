@@ -1,6 +1,6 @@
 locals {
   # ext-net에서 할당된 Floating IP를 기존 Neutron 포트 이름에 매핑합니다.
-  floating_ip_ports = {
+  existing_floating_ip_ports = {
     "10.20.0.110" = "k8s-api-vip"
     "10.20.0.111" = "k8s-cp1-port"
     "10.20.0.112" = "k8s-cp2-port"
@@ -25,7 +25,7 @@ locals {
 }
 
 resource "openstack_networking_floatingip_v2" "floating_ips" {
-  for_each = local.floating_ip_ports
+  for_each = local.existing_floating_ip_ports
 
   pool      = openstack_networking_network_v2.networks["ext-net"].name
   tenant_id = var.project_ids.ubi
@@ -37,7 +37,6 @@ resource "openstack_networking_floatingip_v2" "floating_ips" {
   depends_on = [openstack_networking_router_interface_v2.internal]
 }
 
-# 루트의 import 조회가 할당 목록을 재사용할 수 있도록 주소를 넘깁니다.
-output "floating_ip_addresses" {
-  value = toset(keys(local.floating_ip_ports))
+output "existing_floating_ip_addresses" {
+  value = toset(keys(local.existing_floating_ip_ports))
 }
