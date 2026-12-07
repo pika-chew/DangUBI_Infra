@@ -16,6 +16,14 @@ locals {
     "10.20.0.170" = "vault"
   }
 
+  # 운영 SSH 경로에 필요한 증설 VM의 주소입니다.
+  floating_ip_ports = merge(local.existing_floating_ip_ports, {
+    "10.20.0.125" = "k8s-worker5-port"
+    "10.20.0.141" = "observability-2-port"
+    "10.20.0.171" = "vault-2-port"
+    "10.20.0.172" = "vault-3-port"
+  })
+
   floating_ip_target_ports = merge(
     openstack_networking_port_v2.k8s_ports,
     openstack_networking_port_v2.ops_ports,
@@ -25,7 +33,7 @@ locals {
 }
 
 resource "openstack_networking_floatingip_v2" "floating_ips" {
-  for_each = local.existing_floating_ip_ports
+  for_each = local.floating_ip_ports
 
   pool      = openstack_networking_network_v2.networks["ext-net"].name
   tenant_id = var.project_ids.ubi
