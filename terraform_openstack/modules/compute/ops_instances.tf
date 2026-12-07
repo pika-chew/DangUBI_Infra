@@ -79,13 +79,22 @@ resource "openstack_compute_instance_v2" "observability_2" {
 
 resource "openstack_compute_instance_v2" "vault_replicas" {
   for_each = {
-    "vault-2" = { availability_zone = "nova", hypervisor_hostname = var.cmp2_hypervisor_hostname }
-    "vault-3" = { availability_zone = "az-os-ctl3", hypervisor_hostname = null }
+    "vault-2" = {
+      availability_zone   = "nova"
+      hypervisor_hostname = var.cmp2_hypervisor_hostname
+      flavor_id           = var.expansion_flavor_ids.vault
+    }
+    "vault-3" = {
+      # Nova가 Flavor의 placement_pool에 속한 가용 호스트 중 하나를 선택합니다.
+      availability_zone   = null
+      hypervisor_hostname = null
+      flavor_id           = var.expansion_flavor_ids.vault_ctl
+    }
   }
 
   name                = each.key
   image_id            = var.ubuntu_image_id
-  flavor_id           = var.expansion_flavor_ids.vault
+  flavor_id           = each.value.flavor_id
   key_pair            = "pika1-key"
   availability_zone   = each.value.availability_zone
   hypervisor_hostname = each.value.hypervisor_hostname

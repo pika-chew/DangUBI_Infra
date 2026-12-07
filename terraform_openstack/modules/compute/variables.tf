@@ -47,6 +47,7 @@ variable "expansion_flavor_ids" {
   type = object({
     worker        = string
     vault         = string
+    vault_ctl     = string
     observability = string
   })
 }
