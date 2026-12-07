@@ -19,17 +19,17 @@ locals {
     "observability-2-port" = {
       fixed_ip       = "172.16.20.21"
       mac_address    = null
-      security_group = "sg-obs-expansion"
+      security_group = "sg-obs"
     }
     "vault-2-port" = {
       fixed_ip       = "172.16.20.31"
       mac_address    = null
-      security_group = "sg-vault-expansion"
+      security_group = "sg-vault"
     }
     "vault-3-port" = {
       fixed_ip       = "172.16.20.32"
       mac_address    = null
-      security_group = "sg-vault-expansion"
+      security_group = "sg-vault"
     }
   }
 

@@ -5,19 +5,6 @@ locals {
     "egress-ipv6" = { direction = "egress", ethertype = "IPv6" }
   }
 
-  # Observability 2의 메트릭·로그 수집을 허용할 출발지입니다.
-  # TODO: CMP2 연결 후 10.20.0.141로 가는 실제 출발지 IP를 확인해 /32로 등록합니다.
-  observability_expansion_sources = {
-    "openstack-ctl1" = { remote_ip_prefix = "10.20.0.2/32" }
-    "openstack-ctl2" = { remote_ip_prefix = "10.20.0.3/32" }
-    "openstack-ctl3" = { remote_ip_prefix = "10.20.0.4/32" }
-    "openstack-cmp1" = { remote_ip_prefix = "10.20.0.5/32" }
-    "k8s"            = { remote_group = "sg-k8s" }
-    "jenkins"        = { remote_group = "sg-jenkins" }
-    "vault"          = { remote_group = "sg-vault" }
-    "vault-new"      = { remote_group = "sg-vault-expansion" }
-  }
-
   # port는 단일 목적지 포트입니다.
   security_group_ingress_rules = {
     "sg-argocd" = {
@@ -74,9 +61,9 @@ locals {
         remote_ip_prefix = "172.16.20.20/32"
       }
       "ingress-9100-observability-2" = {
-        protocol     = "tcp"
-        port         = 9100
-        remote_group = "sg-obs-expansion"
+        protocol         = "tcp"
+        port             = 9100
+        remote_ip_prefix = "172.16.20.21/32"
       }
       "ingress-16443-ops" = {
         protocol         = "tcp"
@@ -125,7 +112,12 @@ locals {
         remote_ip_prefix = "10.20.0.4/32"
         description      = "물리노드 -> Loki"
       }
-      # TODO: CMP2 Alloy가 기본 수집 주소인 10.20.0.140으로 전송하면 여기에 Loki 3100 출발지 /32도 등록합니다.
+      "ingress-loki-10-20-0-6" = {
+        protocol         = "tcp"
+        port             = 3100
+        remote_ip_prefix = "10.20.0.6/32"
+        description      = "물리노드 -> Loki"
+      }
       "ingress-loki-k8s" = {
         protocol         = "tcp"
         port             = 3100
@@ -161,15 +153,15 @@ locals {
         remote_ip_prefix = "172.16.20.10/32"
         description      = "jenkins-vm -> Prometheus"
       }
-      "ingress-loki-vault-expansion" = {
+      "ingress-loki-vault-peers" = {
         protocol     = "tcp"
         port         = 3100
-        remote_group = "sg-vault-expansion"
+        remote_group = "sg-vault"
       }
-      "ingress-prometheus-vault-expansion" = {
+      "ingress-prometheus-vault-peers" = {
         protocol     = "tcp"
         port         = 9090
-        remote_group = "sg-vault-expansion"
+        remote_group = "sg-vault"
       }
       "ingress-alertmanager-external" = {
         protocol         = "tcp"
@@ -177,12 +169,6 @@ locals {
         remote_ip_prefix = "10.20.0.0/24"
       }
     }
-    "sg-obs-expansion" = merge([
-      for service, port in { loki = 3100, prometheus = 9090 } : {
-        for name, source in local.observability_expansion_sources :
-        "ingress-${service}-${name}" => merge({ protocol = "tcp", port = port }, source)
-      }
-    ]...)
     "sg-ssh" = {
       "ingress-icmp" = {
         protocol         = "icmp"
@@ -205,42 +191,15 @@ locals {
         port         = 8200
         remote_group = "sg-k8s"
       }
-      "ingress-8200-vault-expansion" = {
-        protocol     = "tcp"
-        port         = 8200
-        remote_group = "sg-vault-expansion"
-      }
-      "ingress-8201-vault-expansion" = {
-        protocol     = "tcp"
-        port         = 8201
-        remote_group = "sg-vault-expansion"
-      }
-    }
-    "sg-vault-expansion" = {
-      "ingress-8200-k8s" = {
-        protocol     = "tcp"
-        port         = 8200
-        remote_group = "sg-k8s"
-      }
-      "ingress-8200-vault" = {
+      "ingress-8200-vault-peers" = {
         protocol     = "tcp"
         port         = 8200
         remote_group = "sg-vault"
       }
-      "ingress-8200-vault-expansion" = {
-        protocol     = "tcp"
-        port         = 8200
-        remote_group = "sg-vault-expansion"
-      }
-      "ingress-8201-vault" = {
+      "ingress-8201-vault-peers" = {
         protocol     = "tcp"
         port         = 8201
         remote_group = "sg-vault"
-      }
-      "ingress-8201-vault-expansion" = {
-        protocol     = "tcp"
-        port         = 8201
-        remote_group = "sg-vault-expansion"
       }
     }
   }
