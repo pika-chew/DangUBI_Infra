@@ -23,13 +23,13 @@ variable "project_names" {
 }
 
 variable "ubuntu_image_name" {
-  description = "VM 10대가 사용하는 기존 Glance 이미지 이름입니다. 같은 이름의 이미지가 여럿이면 조회를 중단합니다."
+  description = "VM에서 사용하는 기존 Glance 이미지 이름입니다. 같은 이름의 이미지가 여럿이면 조회를 중단합니다."
   type        = string
   default     = "ubuntu 24.04"
 }
 
 variable "flavor_names" {
-  description = "각 역할에 사용할 기존 Nova Flavor 이름입니다. Flavor 자체를 생성하거나 관리하지는 않습니다."
+  description = "기존 VM의 Nova Flavor 이름입니다."
   type = object({
     observability  = string
     vault          = string
@@ -45,5 +45,17 @@ variable "flavor_names" {
     k8s_control    = "k8s-control"
     k8s_worker     = "k8s-worker"
     k8s_worker_cmp = "k8s-worker-cmp"
+  }
+}
+
+variable "cmp2_hypervisor_hostname" {
+  description = "nova AZ에서 CMP2에 배치할 때 사용할 정확한 Nova 하이퍼바이저 호스트명입니다."
+  type        = string
+  default     = "os-cmp2"
+  nullable    = false
+
+  validation {
+    condition     = var.cmp2_hypervisor_hostname != "" && var.cmp2_hypervisor_hostname == trimspace(var.cmp2_hypervisor_hostname)
+    error_message = "CMP2의 Nova 하이퍼바이저 호스트명을 앞뒤 공백 없이 입력하세요."
   }
 }

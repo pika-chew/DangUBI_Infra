@@ -1,5 +1,5 @@
 variable "instance_ports" {
-  description = "네트워크 모듈에서 관리하는 기존 VM용 Neutron 포트의 UUID와 MAC 주소입니다."
+  description = "네트워크 모듈에서 관리하는 VM용 Neutron 포트의 UUID와 MAC 주소입니다."
   type = map(object({
     id          = string
     mac_address = string
@@ -39,5 +39,19 @@ variable "k8s_worker_flavor_id" {
 
 variable "k8s_worker_cmp_flavor_id" {
   description = "Kubernetes 워커 4가 사용하는 기존 Nova Flavor의 UUID입니다."
+  type        = string
+}
+
+variable "expansion_flavor_ids" {
+  description = "증설 VM에 사용할 신규 Nova Flavor의 UUID입니다."
+  type = object({
+    worker        = string
+    vault         = string
+    observability = string
+  })
+}
+
+variable "cmp2_hypervisor_hostname" {
+  description = "CMP2의 Nova 하이퍼바이저 호스트명입니다."
   type        = string
 }
