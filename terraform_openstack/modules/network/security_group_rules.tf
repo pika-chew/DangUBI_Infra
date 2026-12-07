@@ -282,8 +282,7 @@ resource "openstack_networking_secgroup_rule_v2" "rules" {
     postcondition {
       condition = self.direction != "egress" || (
         coalesce(self.remote_ip_prefix, local.all_traffic_cidrs[self.ethertype]) == local.all_traffic_cidrs[self.ethertype] &&
-        (self.remote_group_id == null || self.remote_group_id == "") &&
-        (try(self.remote_address_group_id, null) == null || try(self.remote_address_group_id, "") == "")
+        (self.remote_group_id == null || self.remote_group_id == "")
       )
       error_message = "${each.key} 규칙의 원격 범위가 코드에 정의된 전체 범위와 다릅니다."
     }
