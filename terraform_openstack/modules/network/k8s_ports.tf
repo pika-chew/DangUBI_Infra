@@ -9,7 +9,7 @@ locals {
   ]))
 
   # 컨트롤 플레인은 API VIP 한 주소, 워커는 VIP용 CIDR 전체를 추가 송신 주소로 허용합니다.
-  # 고정 IP와 MAC은 기존 포트 값을 보존합니다. 맵의 키는 import 대상 이름과 일치해야 합니다.
+  # 기존 포트는 현재 MAC을 사용하고 신규 포트의 MAC은 Neutron이 배정합니다.
   k8s_ports = {
     "k8s-cp1-port" = {
       fixed_ip           = "172.16.10.11"
@@ -50,6 +50,12 @@ locals {
     "k8s-worker4-port" = {
       fixed_ip           = "172.16.10.24"
       mac_address        = "fa:16:3e:dc:22:c2"
+      allowed_address    = "172.16.10.192/26"
+      security_group_ids = local.k8s_worker_port_groups
+    }
+    "k8s-worker5-port" = {
+      fixed_ip           = "172.16.10.25"
+      mac_address        = null
       allowed_address    = "172.16.10.192/26"
       security_group_ids = local.k8s_worker_port_groups
     }
