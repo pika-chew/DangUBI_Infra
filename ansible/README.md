@@ -112,7 +112,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 | 그룹 | 호스트 | `cluster` 라벨 | 전송 주소 (메트릭 9090 / 로그 3100) | 수집 로그 |
 |---|---|---|---|---|
 | `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
-| `openstack_nodes` | os-ctl1~3, os-cmp1 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
+| `openstack_nodes` | os-ctl1~3, os-cmp1~2 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
 | `vault` | vault-vm | `vault-vm` | `172.16.20.20` (사설 IP) | journald: vault·vault-backup·alloy·ssh |
 
@@ -154,7 +154,7 @@ OpenStack 노드의 `/etc/kolla/globals.yml`에서 Prometheus 서버·Alertmanag
 |---|---|---|---|
 | `mysqld` | 9104 | os-ctl1~3 | MariaDB(Galera) 연결·쿼리·동기화 상태 |
 | `rabbitmq` | 15692 | os-ctl1~3 | RabbitMQ 내장 플러그인. 큐 적체, 연결 수 |
-| `libvirt` | 9177 | os-ctl1~3, os-cmp1 | VM별 CPU·메모리·디스크 |
+| `libvirt` | 9177 | os-ctl1~3, os-cmp1~2 | VM별 CPU·메모리·디스크 |
 
 ```bash
 # OpenStack 노드(os-ctl1, ~/kolla-deploy)에서. Kolla 인벤토리 [monitoring]에 os-ctl1 추가 후
