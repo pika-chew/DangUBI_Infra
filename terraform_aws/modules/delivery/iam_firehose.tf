@@ -1,7 +1,11 @@
 locals {
   firehose_policy_bucket_arns = {
     for name, destination in local.firehose_destinations :
-    name => distinct([aws_s3_bucket.processed.arn, destination.bucket_arn])
+    name => distinct(compact([
+      aws_s3_bucket.processed.arn,
+      destination.bucket_arn,
+      name == "service" ? var.service_firehose_iam_bucket_arn : null,
+    ]))
   }
 }
 

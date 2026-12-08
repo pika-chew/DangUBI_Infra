@@ -33,6 +33,12 @@ variable "service_firehose_destination" {
   nullable = false
 }
 
+variable "service_firehose_iam_bucket_arn" {
+  description = "기존 서비스 Firehose IAM 정책에 유지할 추가 S3 버킷 ARN"
+  type        = string
+  default     = null
+}
+
 variable "firehose_buffering_size_mib" {
   description = "서비스·CI Firehose의 S3 전달 버퍼 크기 힌트(MiB)"
   type        = number
