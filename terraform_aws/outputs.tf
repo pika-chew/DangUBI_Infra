@@ -28,6 +28,11 @@ output "customer_score_table_arn" {
   value       = module.query.customer_score_table_arn
 }
 
+output "customer_user_pool_id" {
+  description = "고객 로그인용 Cognito 사용자 풀 ID"
+  value       = module.query.customer_user_pool_id
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name
