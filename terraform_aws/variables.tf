@@ -84,7 +84,7 @@ variable "sqs_visibility_timeout_seconds" {
 }
 
 variable "cloudwatch_log_retention_days" {
-  description = "S3 전달·Lambda·IoT 규칙 오류 로그 보관 기간(일)"
+  description = "CloudWatch 로그 그룹 보관 기간(일). IoT, Firehose 전달, Lambda, API Gateway에 적용합니다."
   type        = number
   default     = 7
 

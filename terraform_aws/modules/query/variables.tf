@@ -17,7 +17,7 @@ variable "customer_web_urls" {
 }
 
 variable "log_retention_days" {
-  description = "조회 Lambda의 CloudWatch 로그 보관 기간(일)"
+  description = "고객 조회 Lambda와 HTTP API의 CloudWatch 로그 보관 기간(일)"
   type        = number
 }
 
