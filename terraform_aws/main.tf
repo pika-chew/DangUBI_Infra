@@ -1,7 +1,9 @@
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
 
-  service_firehose_destination = local.name_prefix == "ubi-dev" && var.aws_account_id == "821527508076" && var.aws_region == "ap-northeast-2" ? {
+  is_ubi_dev_seoul = local.name_prefix == "ubi-dev" && var.aws_account_id == "821527508076" && var.aws_region == "ap-northeast-2"
+
+  service_firehose_destination = local.is_ubi_dev_seoul ? {
     time_zone = "Asia/Seoul"
   } : null
 }
@@ -44,6 +46,7 @@ module "delivery" {
   firehose_buffering_size_mib         = var.firehose_buffering_size_mib
   firehose_buffering_interval_seconds = var.firehose_buffering_interval_seconds
   service_firehose_destination        = local.service_firehose_destination
+  service_firehose_iam_bucket_arn     = local.is_ubi_dev_seoul ? "arn:aws:s3:::test-bucket-821527508076-ap-northeast-2-an" : null
   s3_queue_notifications_enabled      = var.s3_queue_notifications_enabled
 }
 
