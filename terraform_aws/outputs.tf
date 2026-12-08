@@ -33,6 +33,11 @@ output "customer_user_pool_id" {
   value       = module.query.customer_user_pool_id
 }
 
+output "customer_score_read_scope" {
+  description = "고객 점수 조회에 필요한 Cognito OAuth 스코프"
+  value       = module.query.customer_score_read_scope
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

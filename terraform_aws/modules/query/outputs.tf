@@ -12,3 +12,8 @@ output "customer_user_pool_id" {
   description = "고객 로그인용 Cognito 사용자 풀 ID"
   value       = aws_cognito_user_pool.customers.id
 }
+
+output "customer_score_read_scope" {
+  description = "고객 점수 조회에 필요한 Cognito OAuth 스코프"
+  value       = one(aws_cognito_resource_server.customer_scores.scope_identifiers)
+}
