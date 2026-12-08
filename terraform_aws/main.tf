@@ -68,8 +68,8 @@ module "query" {
 
   name_prefix       = local.name_prefix
   aws_account_id    = var.aws_account_id
-  aws_region        = var.aws_region
   customer_web_urls = var.customer_web_urls
+  log_retention_days = var.cloudwatch_log_retention_days
 }
 
 module "monitoring" {

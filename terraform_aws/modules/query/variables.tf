@@ -4,12 +4,7 @@ variable "name_prefix" {
 }
 
 variable "aws_account_id" {
-  description = "Cognito 도메인 접두사와 CloudWatch 로그 ARN에 사용할 AWS 계정 ID"
-  type        = string
-}
-
-variable "aws_region" {
-  description = "조회 Lambda의 CloudWatch 로그 ARN에 사용할 AWS 리전"
+  description = "Cognito 도메인 접두사의 중복을 피하기 위해 사용할 AWS 계정 ID"
   type        = string
 }
 
@@ -19,4 +14,9 @@ variable "customer_web_urls" {
     callback_url = string
     logout_url   = string
   })
+}
+
+variable "log_retention_days" {
+  description = "조회 Lambda의 CloudWatch 로그 보관 기간(일)"
+  type        = number
 }

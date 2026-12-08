@@ -1,8 +1,5 @@
-data "aws_partition" "current" {}
-
 locals {
-  customer_score_query_name     = "${var.name_prefix}-customer-score-query"
-  customer_score_log_group_name = "/aws/lambda/${local.customer_score_query_name}"
+  customer_score_query_name = "${var.name_prefix}-customer-score-query"
 }
 
 resource "aws_iam_role" "customer_score_query" {
@@ -35,7 +32,7 @@ resource "aws_iam_role_policy" "customer_score_query" {
         Sid      = "WriteQueryLambdaLogs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "arn:${data.aws_partition.current.partition}:logs:${var.aws_region}:${var.aws_account_id}:log-group:${local.customer_score_log_group_name}:log-stream:*"
+        Resource = "${aws_cloudwatch_log_group.customer_score_query.arn}:log-stream:*"
       }
     ]
   })
