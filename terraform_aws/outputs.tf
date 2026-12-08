@@ -124,7 +124,7 @@ output "s3_queue_notifications_enabled" {
 }
 
 output "iot_device_connections" {
-  description = "시뮬레이터에서 사용할 차량별 MQTT 접속 정보"
+  description = "이전 차량 테스트의 MQTT 접속 정보. 테스트 토픽의 발행 권한은 제거됩니다."
   value       = module.ingestion.iot_device_connections
 }
 

@@ -1,6 +1,6 @@
 locals {
   # ext-net에서 할당된 Floating IP를 기존 Neutron 포트 이름에 매핑합니다.
-  floating_ip_ports = {
+  existing_floating_ip_ports = {
     "10.20.0.110" = "k8s-api-vip"
     "10.20.0.111" = "k8s-cp1-port"
     "10.20.0.112" = "k8s-cp2-port"
@@ -15,6 +15,15 @@ locals {
     "10.20.0.160" = "argo-vip"
     "10.20.0.170" = "vault"
   }
+
+  # 운영 SSH 경로에 필요한 증설 VM의 주소입니다.
+  # TODO: CMP2 연결 후 운영 plan 전에 신규 고정 IP와 Floating IP가 비어 있는지 확인합니다.
+  floating_ip_ports = merge(local.existing_floating_ip_ports, {
+    "10.20.0.125" = "k8s-worker5-port"
+    "10.20.0.141" = "observability-2-port"
+    "10.20.0.171" = "vault-2-port"
+    "10.20.0.172" = "vault-3-port"
+  })
 
   floating_ip_target_ports = merge(
     openstack_networking_port_v2.k8s_ports,
@@ -37,7 +46,6 @@ resource "openstack_networking_floatingip_v2" "floating_ips" {
   depends_on = [openstack_networking_router_interface_v2.internal]
 }
 
-# 루트의 import 조회가 할당 목록을 재사용할 수 있도록 주소를 넘깁니다.
-output "floating_ip_addresses" {
-  value = toset(keys(local.floating_ip_ports))
+output "existing_floating_ip_addresses" {
+  value = toset(keys(local.existing_floating_ip_ports))
 }

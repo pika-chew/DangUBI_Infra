@@ -16,7 +16,7 @@
       - kubernetes_containerd_package_version | length > 0
       - kubernetes_external_cloud_provider is boolean
       - kubernetes_node_ip | default('') | length > 0
-      - kubernetes_physical_host | default('') in ['ctl1', 'ctl2', 'ctl3', 'cmp1']
+      - kubernetes_physical_host | default('') in ['ctl1', 'ctl2', 'ctl3', 'cmp1', 'cmp2']
       - kubernetes_interface | default('') in ansible_facts.interfaces
       - kubernetes_nic_mtu | default(0) | int > 0
       - ansible_facts[kubernetes_interface]['mtu'] | int == kubernetes_nic_mtu | int
