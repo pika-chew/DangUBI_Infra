@@ -9,6 +9,17 @@ variable "processing_image_uri" {
   }
 }
 
+variable "customer_score_query_image_uri" {
+  description = "고객 점수 조회 Lambda용 arm64 이미지의 private ECR digest URI. 이미지 배포 전에는 null"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.customer_score_query_image_uri == null ? true : can(regex("^[0-9]{12}\\.dkr\\.ecr\\.${var.aws_region}\\.amazonaws\\.com/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$", var.customer_score_query_image_uri))
+    error_message = "조회 Lambda 이미지는 aws_region과 같은 리전의 private ECR repository@sha256:<64자리 소문자 hex> 형식이어야 합니다."
+  }
+}
+
 variable "aws_region" {
   description = "AWS 리소스를 생성할 리전"
   type        = string

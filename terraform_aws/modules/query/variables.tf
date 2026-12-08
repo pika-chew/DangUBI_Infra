@@ -20,3 +20,9 @@ variable "log_retention_days" {
   description = "조회 Lambda의 CloudWatch 로그 보관 기간(일)"
   type        = number
 }
+
+variable "image_uri" {
+  description = "DangUBI_Query의 arm64 Lambda 이미지 URI. null이면 조회 함수를 생성하지 않습니다."
+  type        = string
+  default     = null
+}
