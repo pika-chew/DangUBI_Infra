@@ -17,3 +17,8 @@ output "customer_score_read_scope" {
   description = "고객 점수 조회에 필요한 Cognito OAuth 스코프"
   value       = one(aws_cognito_resource_server.customer_scores.scope_identifiers)
 }
+
+output "customer_app_client_id" {
+  description = "고객 웹 로그인용 Cognito 앱 클라이언트 ID"
+  value       = aws_cognito_user_pool_client.customer_web.id
+}

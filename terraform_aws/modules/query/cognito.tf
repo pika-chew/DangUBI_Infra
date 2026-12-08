@@ -5,7 +5,7 @@ resource "aws_cognito_user_pool" "customers" {
   mfa_configuration        = "OFF"
   auto_verified_attributes = ["email"]
 
-  # 사용자가 PWA에서 직접 가입할 수 있습니다.
+  # 사용자가 웹에서 직접 가입할 수 있습니다.
   admin_create_user_config {
     allow_admin_create_user_only = false
   }

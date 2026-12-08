@@ -38,6 +38,11 @@ output "customer_score_read_scope" {
   value       = module.query.customer_score_read_scope
 }
 
+output "customer_app_client_id" {
+  description = "고객 웹 로그인용 Cognito 앱 클라이언트 ID"
+  value       = module.query.customer_app_client_id
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

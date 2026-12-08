@@ -48,6 +48,19 @@ variable "environment" {
   }
 }
 
+variable "customer_web_urls" {
+  description = "고객 웹의 로그인 콜백 및 로그아웃 후 복귀 URL. 웹 배포 후 실제 HTTPS URL을 지정합니다."
+  type = object({
+    callback_url = string
+    logout_url   = string
+  })
+  default = {
+    callback_url = "http://localhost:5173/auth/callback"
+    logout_url   = "http://localhost:5173/"
+  }
+  nullable = false
+}
+
 variable "sqs_visibility_timeout_seconds" {
   description = "수집 워커가 메시지를 처리하는 동안 다른 워커에게 숨기는 시간. 실제 처리 시간에 맞춰 조정"
   type        = number

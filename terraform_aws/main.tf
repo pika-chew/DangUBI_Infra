@@ -66,7 +66,8 @@ module "processing" {
 module "query" {
   source = "./modules/query"
 
-  name_prefix = local.name_prefix
+  name_prefix       = local.name_prefix
+  customer_web_urls = var.customer_web_urls
 }
 
 module "monitoring" {
