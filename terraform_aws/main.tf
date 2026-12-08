@@ -2,8 +2,7 @@ locals {
   name_prefix = "${var.project_name}-${var.environment}"
 
   service_firehose_destination = local.name_prefix == "ubi-dev" && var.aws_account_id == "821527508076" && var.aws_region == "ap-northeast-2" ? {
-    bucket_arn = "arn:aws:s3:::test-bucket-821527508076-ap-northeast-2-an"
-    time_zone  = "Asia/Seoul"
+    time_zone = "Asia/Seoul"
   } : null
 }
 
