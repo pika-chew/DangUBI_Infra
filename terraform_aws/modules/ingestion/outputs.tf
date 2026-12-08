@@ -1,5 +1,5 @@
 output "iot_device_connections" {
-  description = "차량별 MQTT 접속 정보. 개인키 및 인증서 PEM은 포함하지 않습니다."
+  description = "이전 차량 테스트의 MQTT 접속 정보. 테스트 토픽의 발행 권한은 제거됩니다."
   value = {
     for id, thing in aws_iot_thing.vehicle : id => {
       endpoint  = data.aws_iot_endpoint.data.endpoint_address
@@ -19,7 +19,7 @@ output "iot_device_certificates" {
 
 output "iot_rule_name" {
   description = "IoT 콘솔에서 확인할 전달 규칙 이름"
-  value       = aws_iot_topic_rule.telemetry.name
+  value       = aws_iot_topic_rule.simulator.name
 }
 
 output "iot_rule_arn" {
