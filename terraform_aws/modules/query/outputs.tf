@@ -22,3 +22,8 @@ output "customer_app_client_id" {
   description = "고객 웹 로그인용 Cognito 앱 클라이언트 ID"
   value       = aws_cognito_user_pool_client.customer_web.id
 }
+
+output "customer_auth_url" {
+  description = "고객 웹 로그인에 사용하는 Cognito OAuth 기본 URL"
+  value       = "https://${aws_cognito_user_pool_domain.customer_web.domain}.auth.${aws_cognito_user_pool_domain.customer_web.region}.amazoncognito.com"
+}

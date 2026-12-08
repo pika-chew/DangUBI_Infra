@@ -3,6 +3,11 @@ variable "name_prefix" {
   type        = string
 }
 
+variable "aws_account_id" {
+  description = "Cognito 도메인 접두사의 중복을 피하기 위해 사용할 AWS 계정 ID"
+  type        = string
+}
+
 variable "customer_web_urls" {
   description = "고객 웹의 로그인 콜백 및 로그아웃 후 복귀 URL"
   type = object({

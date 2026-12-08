@@ -43,6 +43,11 @@ output "customer_app_client_id" {
   value       = module.query.customer_app_client_id
 }
 
+output "customer_auth_url" {
+  description = "고객 웹 로그인에 사용하는 Cognito OAuth 기본 URL"
+  value       = module.query.customer_auth_url
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

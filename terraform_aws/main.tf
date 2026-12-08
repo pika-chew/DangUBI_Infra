@@ -67,6 +67,7 @@ module "query" {
   source = "./modules/query"
 
   name_prefix       = local.name_prefix
+  aws_account_id    = var.aws_account_id
   customer_web_urls = var.customer_web_urls
 }
 
