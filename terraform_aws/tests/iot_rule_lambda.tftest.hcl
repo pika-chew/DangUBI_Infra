@@ -29,11 +29,26 @@ run "invoke_service_lambda_only" {
 
   assert {
     condition = (
-      length(aws_iot_topic_rule.telemetry.kinesis) == 0 &&
-      length(aws_iot_topic_rule.telemetry.lambda) == 1 &&
-      one(aws_iot_topic_rule.telemetry.lambda).function_arn == var.lambda_function_arn
+      aws_iot_topic_rule.simulator.name == "ubi_simulator" &&
+      aws_iot_topic_rule.simulator.sql == "SELECT * FROM 'ubi-simulator/+/+/obd'" &&
+      length(aws_iot_topic_rule.simulator.kinesis) == 0 &&
+      length(aws_iot_topic_rule.simulator.lambda) == 1 &&
+      one(aws_iot_topic_rule.simulator.lambda).function_arn == var.lambda_function_arn
     )
     error_message = "IoT Rule의 전송 대상은 항상 지정한 서비스 Lambda여야 합니다."
+  }
+
+  assert {
+    condition = (
+      aws_iot_policy.simulator.name == "ubi-simulator-publish" &&
+      toset(jsondecode(aws_iot_policy.simulator.policy).Statement[0].Resource) == toset([
+        "arn:aws:iot:ap-northeast-2:123456789012:client/sim-*-c???",
+        "arn:aws:iot:ap-northeast-2:123456789012:client/sim-*-c????",
+        "arn:aws:iot:ap-northeast-2:123456789012:client/sim-*-c?????",
+      ]) &&
+      jsondecode(aws_iot_policy.simulator.policy).Statement[1].Resource == "arn:aws:iot:ap-northeast-2:123456789012:topic/ubi-simulator/*"
+    )
+    error_message = "시뮬레이터 정책은 기존 MQTT 접속 ID와 브로커 발행 권한을 유지해야 합니다."
   }
 }
 
@@ -68,9 +83,9 @@ run "disabled_rule_keeps_lambda_target" {
 
   assert {
     condition = (
-      !aws_iot_topic_rule.telemetry.enabled &&
-      length(aws_iot_topic_rule.telemetry.kinesis) == 0 &&
-      one(aws_iot_topic_rule.telemetry.lambda).function_arn == var.lambda_function_arn
+      !aws_iot_topic_rule.simulator.enabled &&
+      length(aws_iot_topic_rule.simulator.kinesis) == 0 &&
+      one(aws_iot_topic_rule.simulator.lambda).function_arn == var.lambda_function_arn
     )
     error_message = "규칙을 꺼도 전송 대상은 Lambda로 고정되어야 합니다."
   }

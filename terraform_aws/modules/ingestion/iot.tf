@@ -5,8 +5,11 @@ data "aws_iot_endpoint" "data" {
 }
 
 locals {
-  iot_rule_name = "${replace(var.name_prefix, "-", "_")}_telemetry"
-  iot_rule_arn  = "arn:${data.aws_partition.current.partition}:iot:${var.aws_region}:${var.aws_account_id}:rule/${local.iot_rule_name}"
+  iot_arn_prefix           = "arn:${data.aws_partition.current.partition}:iot:${var.aws_region}:${var.aws_account_id}"
+  simulator_rule_name      = "ubi_simulator"
+  simulator_topic_prefix   = "ubi-simulator"
+  simulator_publish_policy = "${local.simulator_topic_prefix}-publish"
+  iot_rule_arn             = "${local.iot_arn_prefix}:rule/${local.simulator_rule_name}"
 }
 
 resource "aws_iot_thing" "vehicle" {
@@ -28,35 +31,23 @@ resource "aws_iot_certificate" "vehicle" {
   }
 }
 
-resource "aws_iot_policy" "vehicle" {
-  for_each = var.device_csrs
-
-  name = "${var.name_prefix}-${each.key}-device"
+resource "aws_iot_policy" "simulator" {
+  name = local.simulator_publish_policy
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
         Effect   = "Allow"
-        Action   = ["iot:Connect"]
-        Resource = "arn:${data.aws_partition.current.partition}:iot:${var.aws_region}:${var.aws_account_id}:client/${aws_iot_thing.vehicle[each.key].name}"
-        Condition = {
-          Bool = { "iot:Connection.Thing.IsAttached" = "true" }
-        }
+        Action   = "iot:Connect"
+        Resource = [for pattern in ["sim-*-c???", "sim-*-c????", "sim-*-c?????"] : "${local.iot_arn_prefix}:client/${pattern}"]
       },
       {
         Effect   = "Allow"
-        Action   = ["iot:Publish"]
-        Resource = "arn:${data.aws_partition.current.partition}:iot:${var.aws_region}:${var.aws_account_id}:topic/${var.topic_prefix}/${each.key}/telemetry"
+        Action   = "iot:Publish"
+        Resource = "${local.iot_arn_prefix}:topic/${local.simulator_topic_prefix}/*"
       }
     ]
   })
-}
-
-resource "aws_iot_policy_attachment" "vehicle" {
-  for_each = var.device_csrs
-
-  policy = aws_iot_policy.vehicle[each.key].name
-  target = aws_iot_certificate.vehicle[each.key].arn
 }
 
 resource "aws_iot_thing_principal_attachment" "vehicle" {
@@ -71,11 +62,10 @@ resource "aws_cloudwatch_log_group" "iot_errors" {
   retention_in_days = var.log_retention_days
 }
 
-resource "aws_iot_topic_rule" "telemetry" {
-  name        = local.iot_rule_name
-  description = "Route authenticated vehicle JSON messages to Lambda"
+resource "aws_iot_topic_rule" "simulator" {
+  name        = local.simulator_rule_name
   enabled     = var.rule_enabled
-  sql         = "SELECT *, topic(4) AS vehicleId FROM '${var.topic_prefix}/+/telemetry'"
+  sql         = "SELECT * FROM '${local.simulator_topic_prefix}/+/+/obd'"
   sql_version = "2016-03-23"
 
   lambda {

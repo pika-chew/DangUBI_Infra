@@ -19,7 +19,7 @@ output "function_arn" {
 
   # Rule이 이 ARN을 사용하기 전에 호출 권한과 비동기 실패 보관 설정을 준비합니다.
   depends_on = [
-    aws_lambda_permission.iot,
+    aws_lambda_permission.simulator,
     aws_lambda_function_event_invoke_config.preprocess
   ]
 }

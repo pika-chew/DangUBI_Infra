@@ -16,7 +16,7 @@ variables {
   queue_age_threshold_seconds          = 300
   processing_function_name             = "ubi-dev-preprocess"
   processing_log_group_name            = "/aws/lambda/ubi-dev-preprocess"
-  iot_rule_name                        = "ubi_dev_telemetry"
+  iot_rule_name                        = "ubi_simulator"
   iot_error_log_group_name             = "/aws/iot/ubi-dev-rule-errors"
   firehose_stream_name                 = "ubi-dev-processed-firehose"
   firehose_log_group_name              = "/aws/kinesisfirehose/ubi-dev"
