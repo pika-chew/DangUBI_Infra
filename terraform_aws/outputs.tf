@@ -48,6 +48,11 @@ output "customer_auth_url" {
   value       = module.query.customer_auth_url
 }
 
+output "customer_query_api_url" {
+  description = "고객 점수 조회용 HTTP API 기본 URL"
+  value       = module.query.customer_query_api_url
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

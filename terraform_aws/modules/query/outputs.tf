@@ -27,3 +27,8 @@ output "customer_auth_url" {
   description = "고객 웹 로그인에 사용하는 Cognito OAuth 기본 URL"
   value       = "https://${aws_cognito_user_pool_domain.customer_web.domain}.auth.${aws_cognito_user_pool_domain.customer_web.region}.amazoncognito.com"
 }
+
+output "customer_query_api_url" {
+  description = "고객 점수 조회용 HTTP API 기본 URL"
+  value       = aws_apigatewayv2_api.customer_query.api_endpoint
+}
