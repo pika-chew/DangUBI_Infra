@@ -1,8 +1,70 @@
+locals {
+  customer_query_widgets = flatten([
+    for query in var.customer_query_metrics[*] : [
+      {
+        type = "metric", x = 0, y = 42, width = 12, height = 6
+        properties = {
+          title = "Cognito 로그인 성공·제한", region = var.aws_region
+          view  = "timeSeries", period = 60, stat = "Sum"
+          metrics = [
+            ["AWS/Cognito", "SignInSuccesses", "UserPool", query.user_pool_id, "UserPoolClient", query.app_client_id],
+            ["AWS/Cognito", "SignInThrottles", "UserPool", query.user_pool_id, "UserPoolClient", query.app_client_id]
+          ]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 42, width = 12, height = 6
+        properties = {
+          title = "고객 조회 API 요청·4xx·5xx", region = var.aws_region
+          view  = "timeSeries", period = 60, stat = "Sum"
+          metrics = [
+            ["AWS/ApiGateway", "Count", "ApiId", query.api_id, { stat = "SampleCount" }],
+            ["AWS/ApiGateway", "4xx", "ApiId", query.api_id],
+            ["AWS/ApiGateway", "5xx", "ApiId", query.api_id]
+          ]
+        }
+      },
+      {
+        type = "metric", x = 0, y = 48, width = 12, height = 6
+        properties = {
+          title   = "고객 조회 API 응답 지연 p95 (밀리초)", region = var.aws_region
+          view    = "timeSeries", period = 60, stat = "p95"
+          metrics = [["AWS/ApiGateway", "Latency", "ApiId", query.api_id]]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 48, width = 12, height = 6
+        properties = {
+          title   = "조회 Lambda 오류", region = var.aws_region
+          view    = "timeSeries", period = 60, stat = "Sum"
+          metrics = [["AWS/Lambda", "Errors", "FunctionName", query.function_name]]
+        }
+      },
+      {
+        type = "metric", x = 0, y = 54, width = 12, height = 6
+        properties = {
+          title   = "조회 Lambda 실행 시간 p95 (밀리초)", region = var.aws_region
+          view    = "timeSeries", period = 60, stat = "p95"
+          metrics = [["AWS/Lambda", "Duration", "FunctionName", query.function_name]]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 54, width = 12, height = 6
+        properties = {
+          title   = "고객 점수 DynamoDB 읽기 제한", region = var.aws_region
+          view    = "timeSeries", period = 60, stat = "Sum"
+          metrics = [["AWS/DynamoDB", "ReadThrottleEvents", "TableName", query.table_name]]
+        }
+      }
+    ]
+  ])
+}
+
 resource "aws_cloudwatch_dashboard" "pipeline" {
   dashboard_name = "${var.name_prefix}-pipeline"
 
   dashboard_body = jsonencode({
-    widgets = [
+    widgets = concat([
       {
         type = "metric", x = 0, y = 0, width = 12, height = 6
         properties = {
@@ -135,6 +197,6 @@ resource "aws_cloudwatch_dashboard" "pipeline" {
           query = "SOURCE '${var.iot_error_log_group_name}' | fields @timestamp, @message | sort @timestamp desc | limit 50"
         }
       }
-    ]
+    ], local.customer_query_widgets)
   })
 }

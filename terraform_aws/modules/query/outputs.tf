@@ -32,3 +32,13 @@ output "customer_query_api_url" {
   description = "고객 점수 조회용 HTTP API 기본 URL"
   value       = aws_apigatewayv2_api.customer_query.api_endpoint
 }
+
+output "customer_query_api_id" {
+  description = "CloudWatch 지표 조회에 사용할 고객 점수 HTTP API ID"
+  value       = aws_apigatewayv2_api.customer_query.id
+}
+
+output "customer_score_query_function_name" {
+  description = "CloudWatch 지표 조회에 사용할 고객 점수 조회 Lambda 이름"
+  value       = local.customer_score_query_name
+}

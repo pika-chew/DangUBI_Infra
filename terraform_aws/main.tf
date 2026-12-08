@@ -90,4 +90,12 @@ module "monitoring" {
   firehose_stream_name                 = module.delivery.firehose_stream_name
   firehose_log_group_name              = module.delivery.firehose_log_group_name
   firehose_freshness_threshold_seconds = max(300, var.firehose_buffering_interval_seconds * 2)
+
+  customer_query_metrics = {
+    user_pool_id  = module.query.customer_user_pool_id
+    app_client_id = module.query.customer_app_client_id
+    api_id        = module.query.customer_query_api_id
+    function_name = module.query.customer_score_query_function_name
+    table_name    = module.query.customer_score_table_name
+  }
 }

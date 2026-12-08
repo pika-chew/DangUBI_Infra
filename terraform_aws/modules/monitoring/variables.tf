@@ -68,3 +68,15 @@ variable "firehose_freshness_threshold_seconds" {
     error_message = "Firehose 지연 경보 임계값은 양의 정수(초)여야 합니다."
   }
 }
+
+variable "customer_query_metrics" {
+  description = "고객 조회 지표에 사용할 Cognito, HTTP API, Lambda, DynamoDB 식별자"
+  type = object({
+    user_pool_id  = string
+    app_client_id = string
+    api_id        = string
+    function_name = string
+    table_name    = string
+  })
+  default = null
+}
