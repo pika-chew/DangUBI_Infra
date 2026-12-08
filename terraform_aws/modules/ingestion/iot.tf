@@ -42,9 +42,12 @@ resource "aws_iot_policy" "simulator" {
         Resource = [for pattern in ["sim-*-c???", "sim-*-c????", "sim-*-c?????"] : "${local.iot_arn_prefix}:client/${pattern}"]
       },
       {
-        Effect   = "Allow"
-        Action   = "iot:Publish"
-        Resource = "${local.iot_arn_prefix}:topic/${local.simulator_topic_prefix}/*"
+        Effect = "Allow"
+        Action = "iot:Publish"
+        Resource = [
+          "${local.iot_arn_prefix}:topic/${local.simulator_topic_prefix}/*",
+          "${local.iot_arn_prefix}:topic/$aws/rules/${local.simulator_rule_name}/${local.simulator_topic_prefix}/*/*/obd",
+        ]
       }
     ]
   })

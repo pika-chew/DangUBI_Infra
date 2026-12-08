@@ -46,9 +46,12 @@ run "invoke_service_lambda_only" {
         "arn:aws:iot:ap-northeast-2:123456789012:client/sim-*-c????",
         "arn:aws:iot:ap-northeast-2:123456789012:client/sim-*-c?????",
       ]) &&
-      jsondecode(aws_iot_policy.simulator.policy).Statement[1].Resource == "arn:aws:iot:ap-northeast-2:123456789012:topic/ubi-simulator/*"
+      toset(jsondecode(aws_iot_policy.simulator.policy).Statement[1].Resource) == toset([
+        "arn:aws:iot:ap-northeast-2:123456789012:topic/ubi-simulator/*",
+        "arn:aws:iot:ap-northeast-2:123456789012:topic/$aws/rules/ubi_simulator/ubi-simulator/*/*/obd",
+      ])
     )
-    error_message = "시뮬레이터 정책은 기존 MQTT 접속 ID와 브로커 발행 권한을 유지해야 합니다."
+    error_message = "시뮬레이터 정책은 기존 MQTT 접속 ID와 브로커·Basic Ingest 발행 토픽을 허용해야 합니다."
   }
 }
 
