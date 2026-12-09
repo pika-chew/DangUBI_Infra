@@ -33,6 +33,8 @@ groups:
         for: 10m
         labels:
           severity: warning
+          # AI 알람 분석 에이전트로도 보낸다 (Alertmanager ai-analyzer 경로). 기존 Slack 알림은 그대로 간다
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }} 사용 가능 메모리 {{ $value | printf \"%.1f\" }}%"
 

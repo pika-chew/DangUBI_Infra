@@ -6,6 +6,12 @@ alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url }}"
 alertmanager_healthchecks_ping_url: "{{ vault_alertmanager_healthchecks_ping_url | default('') }}"
 # openstack-exporter가 쓰는 OpenStack admin 계정 비밀번호
 openstack_exporter_password: "{{ vault_openstack_exporter_password }}"
+# AI 알람 분석 에이전트: Slack 앱(DangUBI AIOps) Bot 토큰, IAM 사용자 ubi-aiops 키
+ai_analyzer_slack_bot_token: "{{ vault_ai_analyzer_slack_bot_token }}"
+ai_analyzer_aws_access_key_id: "{{ vault_ai_analyzer_aws_access_key_id }}"
+ai_analyzer_aws_secret_access_key: "{{ vault_ai_analyzer_aws_secret_access_key }}"
+# 비공개 GHCR 이미지(dangubi-aiops)를 받을 읽기 전용 토큰 (read:packages)
+ghcr_pull_token: "{{ vault_ghcr_pull_token }}"
 
 # 자기 감시 Alloy: 같은 VM이므로 Nginx를 거치지 않고 Prometheus로 직접 전송
 alloy_cluster: observability-vm
@@ -14,7 +20,7 @@ alloy_loki_url: http://localhost:3100/loki/api/v1/push
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
 alloy_journal_units: [docker.service, alloy.service, ssh.service]
-alloy_journal_containers: [prometheus, alertmanager, loki, grafana, openstack-exporter]
+alloy_journal_containers: [prometheus, alertmanager, loki, grafana, openstack-exporter, ai-analyzer]
 
 # 같은 VM의 openstack-exporter. 수집할 때마다 OpenStack API를 호출해 느리므로 Kolla 기본값과 같은 간격·타임아웃
 alloy_scrape_jobs:

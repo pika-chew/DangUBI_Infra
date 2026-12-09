@@ -16,6 +16,25 @@
     fail_msg: "openstack_exporter_password가 없습니다. vault.yml에 vault_openstack_exporter_password를 추가하세요."
   no_log: true
 
+# AIOps Jenkins가 main 빌드 때 inventory/group_vars/monitoring/ai_analyzer_image.yml을 만든다.
+# 그 전에 실행하면 이미지 값이 없으므로 여기서 멈춘다
+- name: Verify AI analyzer image is set
+  ansible.builtin.assert:
+    that:
+      - ai_analyzer_image is defined
+      - ai_analyzer_image | length > 0
+    fail_msg: "ai_analyzer_image가 없습니다. DangUBI_AIOps main 빌드가 infra 레포에 ai_analyzer_image.yml을 만든 뒤 실행하세요."
+
+- name: Verify AI analyzer secrets are set
+  ansible.builtin.assert:
+    that:
+      - ai_analyzer_slack_bot_token | default('') | length > 0
+      - ai_analyzer_aws_access_key_id | default('') | length > 0
+      - ai_analyzer_aws_secret_access_key | default('') | length > 0
+      - ghcr_pull_token | default('') | length > 0
+    fail_msg: "AI 분석 에이전트 시크릿이 없습니다. vault.yml에 vault_ai_analyzer_slack_bot_token, vault_ai_analyzer_aws_access_key_id, vault_ai_analyzer_aws_secret_access_key, vault_ghcr_pull_token을 추가하세요."
+  no_log: true
+
 - name: Verify Docker Compose is available
   ansible.builtin.command: docker compose version
   changed_when: false
@@ -31,8 +50,9 @@
     - loki
     - grafana/provisioning/datasources
     - openstack-exporter
+    - ai-analyzer
 
-# 컨테이너 실행 사용자: Prometheus·Alertmanager = nobody(65534), Grafana = 472, Loki = 10001
+# 컨테이너 실행 사용자: Prometheus·Alertmanager = nobody(65534), Grafana = 472, Loki = 10001, AI 분석 에이전트 = 10002
 - name: Create data directories
   ansible.builtin.file:
     path: "{{ monitoring_data_dir }}/{{ item.name }}"
@@ -45,6 +65,7 @@
     - { name: alertmanager, uid: '65534', gid: '65534' }
     - { name: grafana, uid: '472', gid: '0' }
     - { name: loki, uid: '10001', gid: '10001' }
+    - { name: ai-analyzer, uid: "{{ ai_analyzer_uid }}", gid: "{{ ai_analyzer_uid }}" }
 
 - name: Render Prometheus config
   ansible.builtin.template:
@@ -98,6 +119,15 @@
   no_log: true
   notify: Restart grafana
 
+# Slack 토큰·AWS 키가 들어 있어 0600. env_file은 Docker 데몬(root)이 읽으므로 소유자는 root 그대로 둔다
+- name: Render AI analyzer environment file
+  ansible.builtin.template:
+    src: ai-analyzer.env.j2
+    dest: "{{ monitoring_dir }}/ai-analyzer/ai-analyzer.env"
+    mode: '0600'
+  no_log: true
+  notify: Restart ai-analyzer
+
 # 비밀번호가 들어 있어 0600. 소유자는 compose에서 지정한 컨테이너 사용자(nobody, 65534)
 - name: Render openstack-exporter clouds.yaml
   ansible.builtin.template:
@@ -114,6 +144,15 @@
     src: docker-compose.yml.j2
     dest: "{{ monitoring_dir }}/docker-compose.yml"
     mode: '0644'
+
+# AI 분석 에이전트 이미지는 비공개 GHCR 패키지라 받기 전에 로그인한다 (읽기 전용 토큰 read:packages)
+# 로그인 정보는 root의 ~/.docker/config.json에 남아 이후 pull에 쓰인다
+- name: Log in to GHCR
+  community.docker.docker_login:
+    registry_url: ghcr.io
+    username: "{{ ghcr_pull_username }}"
+    password: "{{ ghcr_pull_token }}"
+  no_log: true
 
 - name: Start monitoring stack
   community.docker.docker_compose_v2:
