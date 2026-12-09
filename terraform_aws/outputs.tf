@@ -53,6 +53,11 @@ output "customer_query_api_url" {
   value       = module.query.customer_query_api_url
 }
 
+output "customer_score_query_repository_url" {
+  description = "Jenkins에서 고객 점수 조회 Lambda 이미지를 업로드할 ECR 주소"
+  value       = module.query.customer_score_query_repository_url
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name
