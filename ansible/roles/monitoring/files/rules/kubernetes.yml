@@ -37,6 +37,21 @@ groups:
           # Pending은 컨테이너가 시작 전이라 로그가 없을 수 있다. 그때는 kubectl describe pod의 Events를 본다
           log_query: '{namespace="{{ $labels.namespace }}", pod="{{ $labels.pod }}"}'
 
+      # Running이지만 준비 확인(readiness probe)을 통과하지 못한 Pod. 예: CNPG 복제본이 primary를 따라가지 못함.
+      # KubePodNotReady는 Pending/Unknown만 보고, CNPG(PostgreSQL)는 StatefulSet이 아니라 Pod를 직접 관리해서
+      # 아래 Replicas 알림에도 잡히지 않는다. 완료된 Job Pod(Succeeded)는 Running이 아니라 해당 없다
+      - alert: KubePodRunningNotReady
+        expr: |
+          (kube_pod_status_ready{condition="true"} == 0)
+          and on (namespace, pod) (kube_pod_status_phase{phase="Running"} == 1)
+        for: 15m
+        labels:
+          severity: warning
+          ai_analyze: "true"
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }}가 15분 이상 Running이지만 Ready 아님"
+          log_query: '{namespace="{{ $labels.namespace }}", pod="{{ $labels.pod }}"}'
+
       - alert: KubeDeploymentReplicasMismatch
         expr: kube_deployment_spec_replicas != kube_deployment_status_replicas_available
         for: 15m
