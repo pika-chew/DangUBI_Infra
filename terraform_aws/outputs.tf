@@ -18,6 +18,41 @@ output "raw_bucket_name" {
   value       = module.archive.bucket_name
 }
 
+output "customer_score_table_name" {
+  description = "고객 점수 조회용 DynamoDB 테이블 이름"
+  value       = module.query.customer_score_table_name
+}
+
+output "customer_score_table_arn" {
+  description = "고객 점수 조회용 DynamoDB 테이블 ARN"
+  value       = module.query.customer_score_table_arn
+}
+
+output "customer_user_pool_id" {
+  description = "고객 로그인용 Cognito 사용자 풀 ID"
+  value       = module.query.customer_user_pool_id
+}
+
+output "customer_score_read_scope" {
+  description = "고객 점수 조회에 필요한 Cognito OAuth 스코프"
+  value       = module.query.customer_score_read_scope
+}
+
+output "customer_app_client_id" {
+  description = "고객 웹 로그인용 Cognito 앱 클라이언트 ID"
+  value       = module.query.customer_app_client_id
+}
+
+output "customer_auth_url" {
+  description = "고객 웹 로그인에 사용하는 Cognito OAuth 기본 URL"
+  value       = module.query.customer_auth_url
+}
+
+output "customer_query_api_url" {
+  description = "고객 점수 조회용 HTTP API 기본 URL"
+  value       = module.query.customer_query_api_url
+}
+
 output "cloudwatch_dashboard_name" {
   description = "파이프라인 CloudWatch 대시보드 이름"
   value       = module.monitoring.dashboard_name

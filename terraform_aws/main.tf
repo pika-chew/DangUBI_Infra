@@ -63,6 +63,16 @@ module "processing" {
   delivery_destinations = module.delivery.lambda_destinations
 }
 
+module "query" {
+  source = "./modules/query"
+
+  name_prefix        = local.name_prefix
+  aws_account_id     = var.aws_account_id
+  customer_web_urls  = var.customer_web_urls
+  log_retention_days = var.cloudwatch_log_retention_days
+  image_uri          = var.customer_score_query_image_uri
+}
+
 module "monitoring" {
   source = "./modules/monitoring"
 
@@ -80,4 +90,12 @@ module "monitoring" {
   firehose_stream_name                 = module.delivery.firehose_stream_name
   firehose_log_group_name              = module.delivery.firehose_log_group_name
   firehose_freshness_threshold_seconds = max(300, var.firehose_buffering_interval_seconds * 2)
+
+  customer_query_metrics = {
+    user_pool_id  = module.query.customer_user_pool_id
+    app_client_id = module.query.customer_app_client_id
+    api_id        = module.query.customer_query_api_id
+    function_name = module.query.customer_score_query_function_name
+    table_name    = module.query.customer_score_table_name
+  }
 }

@@ -9,6 +9,17 @@ variable "processing_image_uri" {
   }
 }
 
+variable "customer_score_query_image_uri" {
+  description = "고객 점수 조회 Lambda용 arm64 이미지의 private ECR digest URI. 이미지 배포 전에는 null"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.customer_score_query_image_uri == null ? true : can(regex("^[0-9]{12}\\.dkr\\.ecr\\.${var.aws_region}\\.amazonaws\\.com/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$", var.customer_score_query_image_uri))
+    error_message = "조회 Lambda 이미지는 aws_region과 같은 리전의 private ECR repository@sha256:<64자리 소문자 hex> 형식이어야 합니다."
+  }
+}
+
 variable "aws_region" {
   description = "AWS 리소스를 생성할 리전"
   type        = string
@@ -48,6 +59,19 @@ variable "environment" {
   }
 }
 
+variable "customer_web_urls" {
+  description = "고객 웹의 로그인 콜백 및 로그아웃 후 복귀 URL. 웹 배포 후 실제 HTTPS URL을 지정합니다."
+  type = object({
+    callback_url = string
+    logout_url   = string
+  })
+  default = {
+    callback_url = "http://localhost:5173/auth/callback"
+    logout_url   = "http://localhost:5173/"
+  }
+  nullable = false
+}
+
 variable "sqs_visibility_timeout_seconds" {
   description = "수집 워커가 메시지를 처리하는 동안 다른 워커에게 숨기는 시간. 실제 처리 시간에 맞춰 조정"
   type        = number
@@ -60,7 +84,7 @@ variable "sqs_visibility_timeout_seconds" {
 }
 
 variable "cloudwatch_log_retention_days" {
-  description = "S3 전달·Lambda·IoT 규칙 오류 로그 보관 기간(일)"
+  description = "CloudWatch 로그 그룹 보관 기간(일). IoT, Firehose 전달, Lambda, API Gateway에 적용합니다."
   type        = number
   default     = 7
 
