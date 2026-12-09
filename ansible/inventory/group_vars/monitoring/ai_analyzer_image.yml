@@ -1,0 +1,4 @@
+---
+# DangUBI_AIOps Jenkins가 main 빌드마다 다시 쓴다. 직접 고치지 않는다
+# 태그(git sha 7자리)는 사람이 알아보기 위한 것이고, 실제로는 digest로 고정된 이미지를 받는다
+ai_analyzer_image: "ghcr.io/pika-chew/dangubi-aiops:8ab9a18@sha256:f2788633e09bf7cdaf15d814023470f81153d637e6fa855bad6e443b00e9e50d"
