@@ -19,6 +19,7 @@ groups:
         for: 2m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.pod }}의 {{ $labels.container }} 컨테이너가 재시작을 반복 중"
           # Slack 메시지에 Grafana 로그 링크를 만들 때 쓰는 Loki 쿼리 (slack.tmpl.j2)
@@ -30,6 +31,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.pod }}가 15분 이상 {{ $labels.phase }} 상태"
           # Pending은 컨테이너가 시작 전이라 로그가 없을 수 있다. 그때는 kubectl describe pod의 Events를 본다
@@ -40,6 +42,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.deployment }} 원하는 Pod 수와 실제 사용 가능한 Pod 수가 15분 이상 다름"
 
@@ -50,6 +53,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.statefulset }} 원하는 Pod 수와 Ready Pod 수가 15분 이상 다름"
 
@@ -60,6 +64,7 @@ groups:
         expr: kube_job_failed{condition="true"} == 1
         labels:
           severity: warning
+          ai_analyze: "true"
           # 사건형: Job이 TTL로 지워지면 풀리지만 실패가 해결된 것은 아니므로 RESOLVED를 보내지 않는다
           type: event
         annotations:
@@ -129,6 +134,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }} etcd 디스크 쓰기 지연 p99 {{ $value | printf \"%.2f\" }}초"
 
@@ -139,6 +145,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }} API 서버 5xx 응답 비율 {{ $value | printf \"%.1f\" }}%"
 
