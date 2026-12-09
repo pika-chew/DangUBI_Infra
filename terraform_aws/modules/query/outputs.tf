@@ -43,6 +43,11 @@ output "customer_score_query_function_name" {
   value       = local.customer_score_query_name
 }
 
+output "customer_score_query_repository_url" {
+  description = "고객 점수 조회 Lambda 이미지 업로드용 ECR 주소"
+  value       = aws_ecr_repository.customer_score_query.repository_url
+}
+
 output "user_events_queue_url" {
   description = "Sync가 사용자 이벤트를 수신할 FIFO 큐 URL"
   value       = one(aws_sqs_queue.user_events[*].url)
