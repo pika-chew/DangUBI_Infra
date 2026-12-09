@@ -14,6 +14,13 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   routes:
+    # AI 알람 분석 에이전트. 규칙에 ai_analyze: "true" 라벨을 붙인 알람만 보낸다.
+    # continue: true라 아래 경로(Watchdog·사건형·기본 slack)도 이어서 처리한다 (기존 채널 알림은 그대로 간다).
+    # 해결(RESOLVED)은 분석하지 않으므로 보내지 않는다
+    - matchers: ['ai_analyze = "true"']
+      receiver: ai-analyzer
+      continue: true
+
     # 항상 울리는 하트비트. 외부 하트비트 서비스(Healthchecks.io)로 1분마다 보내고,
     # 신호가 끊기면 Healthchecks.io가 알린다(Prometheus·Alertmanager·모니터링 VM 장애 감지).
     # 핑 URL이 아직 없으면 Slack에 쌓이지 않도록 버린다.
@@ -31,6 +38,10 @@ route:
     # 이때의 RESOLVED는 문제가 해결됐다는 뜻이 아니므로 보내지 않는다.
     - matchers: ['type = "event"']
       receiver: slack-event
+
+    # 나머지 알람은 기본 slack으로. 위의 ai-analyzer 경로에 걸린 알람은 "하위 경로에 걸린 것"으로 쳐서
+    # 최상위 receiver(slack)로 가지 않는다. 이 줄이 없으면 ai_analyze 알람이 기존 채널에서 빠진다
+    - receiver: slack
 
 # 같은 디스크에 critical이 울리면 warning은 보내지 않는다
 inhibit_rules:
@@ -55,6 +66,12 @@ inhibit_rules:
 # title_link: 기본값은 내부 주소(http://alertmanager:9093)라 브라우저에서 열리지 않으므로 링크를 뺀다
 receivers:
   - name: "null"
+
+  # 같은 Compose 네트워크의 에이전트. 에이전트는 바로 200을 답하고 분석은 백그라운드에서 한다
+  - name: ai-analyzer
+    webhook_configs:
+      - url: http://ai-analyzer:8000/webhook
+        send_resolved: false
 
 {% if alertmanager_healthchecks_ping_url | length > 0 %}
   # Watchdog 하트비트. Healthchecks.io는 핑 URL로 오는 POST를 신호로 받는다(본문은 보지 않음)

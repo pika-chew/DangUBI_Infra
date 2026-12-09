@@ -50,5 +50,18 @@ grafana_external_url: "http://{{ ansible_host }}:{{ grafana_port }}"
 grafana_admin_user: admin
 # grafana_admin_password는 inventory/group_vars/monitoring에서 Vault 값으로 지정
 
+# ===== AI 알람 분석 에이전트 (DangUBI_AIOps) =====
+# 이미지 값(ai_analyzer_image)은 inventory/group_vars/monitoring/ai_analyzer_image.yml에 있다.
+# AIOps Jenkins가 main 빌드마다 그 파일을 새 태그·digest로 다시 쓰므로 여기에 두지 않는다
+# 컨테이너 실행 사용자. 이미지(Dockerfile)의 UID와 같아야 데이터 폴더(SQLite)에 쓸 수 있다
+ai_analyzer_uid: '10002'
+# 평소 사용량은 100MB 안팎. Bedrock 응답·컨텍스트를 메모리에 잠깐 들고 있으므로 여유를 둔다
+ai_analyzer_mem_limit: 512m
+ai_analyzer_bedrock_model_id: global.amazon.nova-2-lite-v1:0
+# Slack AI 알람 채널 (앱 이름: DangUBI AIOps). ID는 시크릿이 아니다
+ai_analyzer_slack_channel_id: C0CQ39GJNJD
+# 비공개 GHCR 이미지를 받을 계정. 토큰(read:packages)은 vault_ghcr_pull_token
+ghcr_pull_username: poatan2
+
 # 컨테이너 네트워크 MTU. VM NIC MTU보다 크면 큰 패킷이 버려져 HTTPS 연결이 멈춘다
 monitoring_docker_mtu: 1450

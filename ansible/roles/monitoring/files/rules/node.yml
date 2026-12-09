@@ -13,6 +13,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }}의 {{ $labels.mountpoint }} 남은 공간 {{ $value | printf \"%.1f\" }}%"
 
@@ -33,6 +34,8 @@ groups:
         for: 10m
         labels:
           severity: warning
+          # AI 알람 분석 에이전트로도 보낸다 (Alertmanager ai-analyzer 경로). 기존 Slack 알림은 그대로 간다
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }} 사용 가능 메모리 {{ $value | printf \"%.1f\" }}%"
 
@@ -43,6 +46,7 @@ groups:
         expr: increase(node_vmstat_oom_kill[5m]) > 0
         labels:
           severity: warning
+          ai_analyze: "true"
           # 사건형: 5분 뒤 저절로 풀리므로 RESOLVED를 보내지 않는다 (alertmanager slack-event)
           type: event
         annotations:

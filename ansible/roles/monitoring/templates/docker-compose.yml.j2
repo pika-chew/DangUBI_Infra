@@ -105,6 +105,21 @@ services:
     volumes:
       - {{ monitoring_dir }}/openstack-exporter/clouds.yaml:/etc/openstack/clouds.yaml:ro
 
+  # AI 알람 분석 에이전트 (DangUBI_AIOps). Alertmanager가 ai_analyze="true" 알람을 웹훅으로 보낸다
+  # 같은 네트워크의 Alertmanager만 접근하면 되므로 호스트 포트를 열지 않는다 (http://ai-analyzer:8000/webhook)
+  # 헬스체크(/healthz)는 이미지(Dockerfile)에 들어 있다
+  ai-analyzer:
+    image: {{ ai_analyzer_image }}
+    container_name: ai-analyzer
+    restart: unless-stopped
+    logging: *journald
+    mem_limit: {{ ai_analyzer_mem_limit }}
+    env_file:
+      - {{ monitoring_dir }}/ai-analyzer/ai-analyzer.env
+    volumes:
+      # 중복 방지 기록(SQLite). 재시작해도 같은 알람을 다시 분석하지 않도록 호스트에 둔다
+      - {{ monitoring_data_dir }}/ai-analyzer:/data
+
 networks:
   default:
     driver_opts:
