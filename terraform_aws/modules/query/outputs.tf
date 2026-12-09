@@ -42,3 +42,13 @@ output "customer_score_query_function_name" {
   description = "CloudWatch 지표 조회에 사용할 고객 점수 조회 Lambda 이름"
   value       = local.customer_score_query_name
 }
+
+output "user_events_queue_url" {
+  description = "Sync가 사용자 이벤트를 수신할 FIFO 큐 URL"
+  value       = one(aws_sqs_queue.user_events[*].url)
+}
+
+output "user_events_queue_arn" {
+  description = "사용자 이벤트 FIFO 큐의 IAM 리소스 ARN"
+  value       = one(aws_sqs_queue.user_events[*].arn)
+}
