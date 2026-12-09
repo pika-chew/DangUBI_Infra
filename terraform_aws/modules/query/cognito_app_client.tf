@@ -20,7 +20,7 @@ resource "aws_cognito_user_pool_client" "customer_web" {
   read_attributes               = ["email", "email_verified"]
   write_attributes              = ["email"]
 
-  # 회전을 사용하므로 REFRESH_TOKEN_AUTH 대신 OAuth 토큰 엔드포인트에서 갱신합니다.
+  # Lite에서도 웹은 OAuth 토큰 엔드포인트에서 기존 리프레시 토큰으로 갱신할 수 있습니다.
   explicit_auth_flows     = ["ALLOW_USER_SRP_AUTH"]
   enable_token_revocation = true
   access_token_validity   = 15
@@ -31,10 +31,5 @@ resource "aws_cognito_user_pool_client" "customer_web" {
     access_token  = "minutes"
     id_token      = "minutes"
     refresh_token = "days"
-  }
-
-  refresh_token_rotation {
-    feature                    = "ENABLED"
-    retry_grace_period_seconds = 10
   }
 }
