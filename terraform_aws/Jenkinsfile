@@ -236,7 +236,8 @@ pipeline {
             agent {
                 docker {
                     image "hashicorp/terraform:${TF_VERSION}"
-                    args '--entrypoint='
+                    // 기본 브리지(MTU 1500)에서는 서울 리전 API Gateway HTTPS 요청이 타임아웃됩니다.
+                    args '--entrypoint= --network=jenkins_default'
                     reuseNode true
                 }
             }
@@ -325,7 +326,7 @@ pipeline {
             agent {
                 docker {
                     image "hashicorp/terraform:${TF_VERSION}"
-                    args '--entrypoint='
+                    args '--entrypoint= --network=jenkins_default'
                     reuseNode true
                 }
             }
