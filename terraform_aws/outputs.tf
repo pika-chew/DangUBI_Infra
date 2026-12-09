@@ -88,6 +88,16 @@ output "ingestion_dlq_url" {
   value       = module.delivery.dlq_url
 }
 
+output "user_events_queue_url" {
+  description = "Sync의 SYNC_USER_EVENTS_QUEUE_URL에 설정할 사용자 이벤트 FIFO 큐 URL"
+  value       = module.query.user_events_queue_url
+}
+
+output "user_events_queue_arn" {
+  description = "이벤트 발행 주체와 Sync의 IAM 정책에 사용할 사용자 이벤트 FIFO 큐 ARN"
+  value       = module.query.user_events_queue_arn
+}
+
 output "processing_function_name" {
   description = "IoT 메시지를 가공해 Firehose로 전달하는 서비스 Lambda 이름"
   value       = module.processing.function_name

@@ -26,3 +26,10 @@ variable "image_uri" {
   type        = string
   default     = null
 }
+
+variable "user_events_queue_enabled" {
+  description = "서울 개발 계정에서 사용자 이벤트 FIFO 큐 생성 여부"
+  type        = bool
+  default     = false
+  nullable    = false
+}
