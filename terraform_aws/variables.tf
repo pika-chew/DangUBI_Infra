@@ -20,6 +20,17 @@ variable "customer_score_query_image_uri" {
   }
 }
 
+variable "event_image_uri" {
+  description = "서울 개발 환경 Event Lambda용 arm64 ECR 이미지 digest URI. ECR만 생성할 때는 null"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.event_image_uri == null ? true : local.is_ubi_dev_seoul && can(regex("^${var.aws_account_id}\\.dkr\\.ecr\\.${var.aws_region}\\.amazonaws\\.com/ubi-dev-user-events@sha256:[0-9a-f]{64}$", var.event_image_uri))
+    error_message = "Event Lambda 이미지는 서울 개발 환경의 ubi-dev-user-events ECR digest URI여야 합니다."
+  }
+}
+
 variable "aws_region" {
   description = "AWS 리소스를 생성할 리전"
   type        = string

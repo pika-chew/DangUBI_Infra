@@ -1,9 +1,21 @@
+locals {
+  customer_user_pool_name = "${var.name_prefix}-customers"
+}
+
 resource "aws_cognito_user_pool" "customers" {
-  name                     = "${var.name_prefix}-customers"
+  name                     = local.customer_user_pool_name
   user_pool_tier           = "LITE"
   deletion_protection      = "ACTIVE"
   mfa_configuration        = "OFF"
   auto_verified_attributes = ["email"]
+
+  dynamic "lambda_config" {
+    for_each = var.post_confirmation[*]
+
+    content {
+      post_confirmation = lambda_config.value.lambda_arn
+    }
+  }
 
   # 사용자가 웹에서 직접 가입할 수 있습니다.
   admin_create_user_config {

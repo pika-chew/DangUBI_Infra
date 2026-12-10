@@ -95,12 +95,12 @@ output "ingestion_dlq_url" {
 
 output "user_events_queue_url" {
   description = "Sync의 SYNC_USER_EVENTS_QUEUE_URL에 설정할 사용자 이벤트 FIFO 큐 URL"
-  value       = module.query.user_events_queue_url
+  value       = module.event.user_events_queue_url
 }
 
 output "user_events_queue_arn" {
   description = "이벤트 발행 주체와 Sync의 IAM 정책에 사용할 사용자 이벤트 FIFO 큐 ARN"
-  value       = module.query.user_events_queue_arn
+  value       = module.event.user_events_queue_arn
 }
 
 output "processing_function_name" {
@@ -182,4 +182,9 @@ output "iot_rule_name" {
 output "iot_error_log_group" {
   description = "IoT 규칙 오류 로그 그룹"
   value       = module.ingestion.iot_error_log_group_name
+}
+
+output "event_ecr_repository_url" {
+  description = "Event Lambda 이미지용 ECR 저장소 URL"
+  value       = module.event.event_ecr_repository_url
 }

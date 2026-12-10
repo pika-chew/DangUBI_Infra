@@ -1,0 +1,174 @@
+mock_provider "aws" {
+  mock_resource "aws_ecr_repository" {
+    defaults = {
+      region         = "ap-northeast-2"
+      repository_url = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-user-events"
+    }
+  }
+
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:ap-northeast-2:821527508076:user-events.fifo"
+      url = "https://sqs.ap-northeast-2.amazonaws.com/821527508076/user-events.fifo"
+    }
+  }
+
+  mock_resource "aws_iam_role" {
+    defaults = {
+      arn = "arn:aws:iam::821527508076:role/mock"
+    }
+  }
+
+  mock_resource "aws_lambda_function" {
+    defaults = {
+      arn        = "arn:aws:lambda:ap-northeast-2:821527508076:function:mock"
+      invoke_arn = "arn:aws:apigateway:ap-northeast-2:lambda:path/2015-03-31/functions/arn:aws:lambda:ap-northeast-2:821527508076:function:mock/invocations"
+    }
+  }
+
+  mock_resource "aws_cognito_resource_server" {
+    defaults = {
+      scope_identifiers = ["customer-vehicles/register"]
+    }
+  }
+
+  mock_resource "aws_cognito_user_pool" {
+    defaults = {
+      arn = "arn:aws:cognito-idp:ap-northeast-2:821527508076:userpool/ap-northeast-2_mock"
+    }
+  }
+
+  mock_data "aws_cognito_user_pools" {
+    defaults = {
+      ids  = ["ap-northeast-2_mock"]
+      arns = ["arn:aws:cognito-idp:ap-northeast-2:821527508076:userpool/ap-northeast-2_mock"]
+    }
+  }
+
+}
+
+variables {
+  name_prefix             = "ubi-dev"
+  aws_account_id          = "821527508076"
+  enabled                 = true
+  log_retention_days      = 7
+  customer_user_pool_id   = "ap-northeast-2_mock"
+  customer_user_pool_name = "ubi-dev-customers"
+  customer_api = {
+    id            = "mockapi"
+    execution_arn = "arn:aws:execute-api:ap-northeast-2:821527508076:mockapi"
+    authorizer_id = "mock-authorizer"
+    stage_name    = "$default"
+  }
+}
+
+run "bootstrap_event_ecr" {
+  command = apply
+
+  module {
+    source = "./modules/event"
+  }
+
+  assert {
+    condition = (
+      one(aws_ecr_repository.event[*].name) == "ubi-dev-user-events" &&
+      one(aws_sqs_queue.user_events[*].name) == "user-events.fifo" &&
+      length(aws_lambda_function.event) == 0 &&
+      output.post_confirmation == null &&
+      length(aws_apigatewayv2_route.vehicle_registration) == 0 &&
+      length(output.vehicle_registration_scopes) == 0
+    )
+    error_message = "ECR bootstrap must leave the FIFO queue available without creating Lambda functions or enabling integrations."
+  }
+}
+
+run "connect_event_lambdas" {
+  command = apply
+
+  module {
+    source = "./modules/event"
+  }
+
+  variables {
+    image_uri = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-user-events@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+
+  assert {
+    condition = (
+      length(aws_lambda_function.event) == 2 &&
+      alltrue([
+        for entry, fn in aws_lambda_function.event :
+        fn.image_uri == var.image_uri &&
+        one(fn.architectures) == "arm64" &&
+        one(fn.image_config[0].entry_point) == "/var/task/${entry}" &&
+        fn.environment[0].variables.USER_EVENTS_QUEUE_URL == one(aws_sqs_queue.user_events[*].url)
+      ])
+    )
+    error_message = "Both ARM64 entry points must use the Event ECR digest and the configured queue."
+  }
+
+  assert {
+    condition = (
+      output.post_confirmation.lambda_arn == aws_lambda_function.event["post-confirmation"].arn &&
+      one(aws_lambda_permission.event_post_confirmation[*].source_arn) == one(data.aws_cognito_user_pools.customer[0].arns) &&
+      one(aws_lambda_permission.event_post_confirmation[*].function_name) == aws_lambda_function.event["post-confirmation"].function_name
+    )
+    error_message = "Only the customer pool must invoke the signup function through Cognito."
+  }
+
+  assert {
+    condition = (
+      aws_apigatewayv2_route.vehicle_registration[0].route_key == "POST /me/vehicles" &&
+      aws_apigatewayv2_route.vehicle_registration[0].authorization_type == "JWT" &&
+      aws_apigatewayv2_route.vehicle_registration[0].authorizer_id == var.customer_api.authorizer_id &&
+      one(aws_apigatewayv2_route.vehicle_registration[0].authorization_scopes) == "customer-vehicles/register" &&
+      one(output.vehicle_registration_scopes) == "customer-vehicles/register" &&
+      aws_apigatewayv2_integration.vehicle_registration[0].payload_format_version == "2.0" &&
+      aws_apigatewayv2_integration.vehicle_registration[0].integration_uri == aws_lambda_function.event["vehicle-registration"].invoke_arn &&
+      one(aws_lambda_permission.event_vehicle_registration[*].source_arn) == "${var.customer_api.execution_arn}/${var.customer_api.stage_name}/POST/me/vehicles"
+    )
+    error_message = "Vehicle registration must use the customer JWT authorizer, the write scope, and the payload 2.0 integration."
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role_policy.event[0].policy).Statement[0].Action == "sqs:SendMessage" &&
+      jsondecode(aws_iam_role_policy.event[0].policy).Statement[0].Resource == one(aws_sqs_queue.user_events[*].arn) &&
+      length(jsondecode(aws_iam_role_policy.event[0].policy).Statement) == 2 &&
+      toset(jsondecode(aws_iam_role_policy.event[0].policy).Statement[1].Action) == toset(["logs:CreateLogStream", "logs:PutLogEvents"])
+    )
+    error_message = "The execution role must have only queue send and function logging permissions."
+  }
+}
+
+run "connect_customer_pool_and_client" {
+  command = apply
+
+  module {
+    source = "./modules/query"
+  }
+
+  variables {
+    customer_web_urls = {
+      callback_url = "https://example.com/callback"
+      logout_url   = "https://example.com/logout"
+    }
+    post_confirmation           = run.connect_event_lambdas.post_confirmation
+    vehicle_registration_scopes = run.connect_event_lambdas.vehicle_registration_scopes
+  }
+
+  override_resource {
+    target = aws_cognito_resource_server.customer_scores
+    values = {
+      scope_identifiers = ["customer-scores/read"]
+    }
+  }
+
+  assert {
+    condition = (
+      one(aws_cognito_user_pool.customers.lambda_config).post_confirmation == run.connect_event_lambdas.post_confirmation.lambda_arn &&
+      toset(aws_cognito_user_pool_client.customer_web.allowed_oauth_scopes) == toset(["openid", "customer-scores/read", "customer-vehicles/register"])
+    )
+    error_message = "The existing customer pool and web client must use the Event trigger and registration scope."
+  }
+}

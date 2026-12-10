@@ -48,12 +48,22 @@ output "customer_score_query_repository_url" {
   value       = aws_ecr_repository.customer_score_query.repository_url
 }
 
-output "user_events_queue_url" {
-  description = "Sync가 사용자 이벤트를 수신할 FIFO 큐 URL"
-  value       = one(aws_sqs_queue.user_events[*].url)
+output "customer_user_pool_name" {
+  description = "Event 모듈에서 독립적으로 조회할 고객 User Pool 이름"
+  value       = local.customer_user_pool_name
 }
 
-output "user_events_queue_arn" {
-  description = "사용자 이벤트 FIFO 큐의 IAM 리소스 ARN"
-  value       = one(aws_sqs_queue.user_events[*].arn)
+output "customer_query_api_execution_arn" {
+  description = "Event Lambda 호출 권한을 제한할 고객 HTTP API 실행 ARN"
+  value       = aws_apigatewayv2_api.customer_query.execution_arn
+}
+
+output "customer_query_authorizer_id" {
+  description = "차량 등록 라우트에서 재사용할 Cognito JWT 인증 설정 ID"
+  value       = aws_apigatewayv2_authorizer.customer_query.id
+}
+
+output "customer_query_stage_name" {
+  description = "차량 등록 라우트가 사용하는 HTTP API 스테이지 이름"
+  value       = local.customer_query_stage_name
 }
