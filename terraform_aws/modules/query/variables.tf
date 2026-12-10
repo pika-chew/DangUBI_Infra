@@ -27,9 +27,14 @@ variable "image_uri" {
   default     = null
 }
 
-variable "user_events_queue_enabled" {
-  description = "서울 개발 계정에서 사용자 이벤트 FIFO 큐 생성 여부"
-  type        = bool
-  default     = false
-  nullable    = false
+variable "post_confirmation" {
+  description = "가입 확인 트리거 설정. null이면 트리거를 연결하지 않습니다."
+  type        = object({ lambda_arn = string })
+  default     = null
+}
+
+variable "vehicle_registration_scopes" {
+  description = "Event 모듈에서 전달하는 차량 등록 OAuth 스코프"
+  type        = list(string)
+  default     = []
 }

@@ -1,6 +1,6 @@
 resource "aws_sqs_queue" "user_events" {
   # 환경 접두사가 없는 큐 이름은 서울 개발 계정에서만 사용합니다.
-  count = var.user_events_queue_enabled ? 1 : 0
+  count = var.enabled ? 1 : 0
 
   name                        = "user-events.fifo"
   fifo_queue                  = true

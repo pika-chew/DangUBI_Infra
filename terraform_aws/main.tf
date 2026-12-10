@@ -66,12 +66,38 @@ module "processing" {
 module "query" {
   source = "./modules/query"
 
-  name_prefix               = local.name_prefix
-  aws_account_id            = var.aws_account_id
-  customer_web_urls         = var.customer_web_urls
-  log_retention_days        = var.cloudwatch_log_retention_days
-  image_uri                 = var.customer_score_query_image_uri
-  user_events_queue_enabled = local.is_ubi_dev_seoul
+  name_prefix                 = local.name_prefix
+  aws_account_id              = var.aws_account_id
+  customer_web_urls           = var.customer_web_urls
+  log_retention_days          = var.cloudwatch_log_retention_days
+  image_uri                   = var.customer_score_query_image_uri
+  post_confirmation           = module.event.post_confirmation
+  vehicle_registration_scopes = module.event.vehicle_registration_scopes
+}
+
+module "event" {
+  source = "./modules/event"
+
+  enabled            = local.is_ubi_dev_seoul
+  name_prefix        = local.name_prefix
+  aws_account_id     = var.aws_account_id
+  log_retention_days = var.cloudwatch_log_retention_days
+  image_uri          = var.event_image_uri
+  customer_user_pool = {
+    id  = module.query.customer_user_pool_id
+    arn = module.query.customer_user_pool_arn
+  }
+  customer_api = {
+    id            = module.query.customer_query_api_id
+    execution_arn = module.query.customer_query_api_execution_arn
+    authorizer_id = module.query.customer_query_authorizer_id
+    stage_name    = module.query.customer_query_stage_name
+  }
+}
+
+moved {
+  from = module.query.aws_sqs_queue.user_events
+  to   = module.event.aws_sqs_queue.user_events
 }
 
 module "monitoring" {
