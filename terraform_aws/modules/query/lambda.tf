@@ -3,7 +3,7 @@ resource "aws_lambda_function" "customer_score_query" {
   count = var.image_uri == null ? 0 : 1
 
   function_name = local.customer_score_query_name
-  description   = "Read the authenticated customer's latest score"
+  description   = "Read the authenticated customer's vehicles, scores, and events"
   role          = aws_iam_role.customer_score_query.arn
   package_type  = "Image"
   image_uri     = var.image_uri
@@ -13,7 +13,7 @@ resource "aws_lambda_function" "customer_score_query" {
 
   environment {
     variables = {
-      CUSTOMER_SCORE_TABLE_NAME = aws_dynamodb_table.customer_scores.name
+      CUSTOMER_SCORE_TABLE_NAME = aws_dynamodb_table.customer_scores_v2.name
     }
   }
 

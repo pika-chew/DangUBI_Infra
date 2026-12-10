@@ -25,8 +25,8 @@ resource "aws_iam_role_policy" "customer_score_query" {
       {
         Sid      = "ReadCustomerScore"
         Effect   = "Allow"
-        Action   = "dynamodb:GetItem"
-        Resource = aws_dynamodb_table.customer_scores.arn
+        Action   = ["dynamodb:GetItem", "dynamodb:Query"]
+        Resource = aws_dynamodb_table.customer_scores_v2.arn
       },
       {
         Sid      = "WriteQueryLambdaLogs"

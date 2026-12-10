@@ -1,5 +1,5 @@
 resource "aws_apigatewayv2_stage" "customer_query" {
-  count = length(aws_apigatewayv2_route.customer_score_query)
+  count = length(aws_apigatewayv2_integration.customer_score_query)
 
   api_id      = aws_apigatewayv2_api.customer_query.id
   name        = local.customer_query_stage_name

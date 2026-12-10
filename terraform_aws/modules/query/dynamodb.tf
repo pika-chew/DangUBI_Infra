@@ -20,3 +20,32 @@ resource "aws_dynamodb_table" "customer_scores" {
     recovery_period_in_days = 35
   }
 }
+
+resource "aws_dynamodb_table" "customer_scores_v2" {
+  #checkov:skip=CKV_AWS_119:가명 조회 모델은 AWS 관리형 DynamoDB KMS 키를 사용합니다.
+  # 기존 단일 키 테이블의 삭제나 교체 없이 Sync의 복합 키를 도입합니다.
+  name                        = "${var.name_prefix}-customer-scores-v2"
+  billing_mode                = "PAY_PER_REQUEST"
+  deletion_protection_enabled = true
+  hash_key                    = "pk"
+  range_key                   = "sk"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  attribute {
+    name = "sk"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled = true
+  }
+
+  point_in_time_recovery {
+    enabled                 = true
+    recovery_period_in_days = 35
+  }
+}

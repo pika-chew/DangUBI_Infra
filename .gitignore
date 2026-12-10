@@ -11,6 +11,7 @@
 *.tfvars
 *.tfvars.json
 !/terraform_aws/processing-image.auto.tfvars.json
+!/terraform_aws/customer-score-query-image.auto.tfvars.json
 *.tfplan
 
 # Lambda 빌드 결과 및 Python 캐시
