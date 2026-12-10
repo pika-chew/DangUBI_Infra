@@ -48,9 +48,9 @@ output "customer_score_query_repository_url" {
   value       = aws_ecr_repository.customer_score_query.repository_url
 }
 
-output "customer_user_pool_arn" {
-  description = "Event Lambda 호출 권한을 제한할 고객 User Pool ARN"
-  value       = aws_cognito_user_pool.customers.arn
+output "customer_user_pool_name" {
+  description = "Event 모듈에서 독립적으로 조회할 고객 User Pool 이름"
+  value       = local.customer_user_pool_name
 }
 
 output "customer_query_api_execution_arn" {

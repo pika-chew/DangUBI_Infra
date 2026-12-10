@@ -38,17 +38,22 @@ mock_provider "aws" {
     }
   }
 
+  mock_data "aws_cognito_user_pools" {
+    defaults = {
+      ids  = ["ap-northeast-2_mock"]
+      arns = ["arn:aws:cognito-idp:ap-northeast-2:821527508076:userpool/ap-northeast-2_mock"]
+    }
+  }
+
 }
 
 variables {
-  name_prefix        = "ubi-dev"
-  aws_account_id     = "821527508076"
-  enabled            = true
-  log_retention_days = 7
-  customer_user_pool = {
-    id  = "ap-northeast-2_mock"
-    arn = "arn:aws:cognito-idp:ap-northeast-2:821527508076:userpool/ap-northeast-2_mock"
-  }
+  name_prefix             = "ubi-dev"
+  aws_account_id          = "821527508076"
+  enabled                 = true
+  log_retention_days      = 7
+  customer_user_pool_id   = "ap-northeast-2_mock"
+  customer_user_pool_name = "ubi-dev-customers"
   customer_api = {
     id            = "mockapi"
     execution_arn = "arn:aws:execute-api:ap-northeast-2:821527508076:mockapi"
@@ -105,7 +110,7 @@ run "connect_event_lambdas" {
   assert {
     condition = (
       output.post_confirmation.lambda_arn == aws_lambda_function.event["post-confirmation"].arn &&
-      one(aws_lambda_permission.event_post_confirmation[*].source_arn) == var.customer_user_pool.arn &&
+      one(aws_lambda_permission.event_post_confirmation[*].source_arn) == one(data.aws_cognito_user_pools.customer[0].arns) &&
       one(aws_lambda_permission.event_post_confirmation[*].function_name) == aws_lambda_function.event["post-confirmation"].function_name
     )
     error_message = "Only the customer pool must invoke the signup function through Cognito."

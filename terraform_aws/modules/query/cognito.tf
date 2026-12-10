@@ -1,5 +1,9 @@
+locals {
+  customer_user_pool_name = "${var.name_prefix}-customers"
+}
+
 resource "aws_cognito_user_pool" "customers" {
-  name                     = "${var.name_prefix}-customers"
+  name                     = local.customer_user_pool_name
   user_pool_tier           = "LITE"
   deletion_protection      = "ACTIVE"
   mfa_configuration        = "OFF"

@@ -18,6 +18,9 @@ output "post_confirmation" {
   value = contains(keys(aws_lambda_function.event), "post-confirmation") ? {
     lambda_arn = aws_lambda_function.event["post-confirmation"].arn
   } : null
+
+  # User Pool에 트리거를 연결하기 전에 해당 풀의 호출 권한을 적용합니다.
+  depends_on = [aws_lambda_permission.event_post_confirmation]
 }
 
 output "vehicle_registration_scopes" {

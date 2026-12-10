@@ -25,12 +25,14 @@ variable "image_uri" {
   default     = null
 }
 
-variable "customer_user_pool" {
-  description = "가입 확인 트리거와 차량 등록 스코프에 사용할 고객 User Pool"
-  type = object({
-    id  = string
-    arn = string
-  })
+variable "customer_user_pool_id" {
+  description = "차량 등록 스코프를 추가할 고객 User Pool ID"
+  type        = string
+}
+
+variable "customer_user_pool_name" {
+  description = "가입 확인 트리거를 연결하기 전에 조회할 기존 고객 User Pool 이름"
+  type        = string
 }
 
 variable "customer_api" {
