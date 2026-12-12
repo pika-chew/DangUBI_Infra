@@ -2,5 +2,5 @@
 # DangUBI_AIOps Jenkins가 main 빌드마다 다시 쓴다. 직접 고치지 않는다
 # 태그(git sha 7자리)는 그 이미지를 빌드한 커밋이고, 실제로는 digest로 고정된 이미지를 받는다
 # 바뀐 이미지만 새로 빌드하므로 두 이미지의 태그가 다를 수 있다
-ai_analyzer_image: "ghcr.io/pika-chew/dangubi-aiops:5d36a32@sha256:4dfd607bd1ba1659e4803f51ea5b92d5fbaff0a46b0a9fd30c9c8a801b2a4fb8"
+ai_analyzer_image: "ghcr.io/pika-chew/dangubi-aiops:3c96199@sha256:c047c8695bc10a66299c6b6f929f91267dbda4e7e12edd27550eaa0af6d8fef3"
 ai_litellm_image: "ghcr.io/pika-chew/dangubi-aiops-litellm:7713797@sha256:7b6741fd922369a49216f5395ac31b049099132b6322bde5cf79dbe849569da8"
