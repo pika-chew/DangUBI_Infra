@@ -11,7 +11,9 @@ route:
   # 같은 알림 이름·환경·클러스터끼리 메시지 1개로 묶는다
   group_by: [alertname, env, cluster]
   group_wait: 30s
-  group_interval: 5m
+  # 이미 알린 묶음의 다음 메시지(해결, 같은 묶음에 새로 들어온 알람)를 보내기까지 기다리는 시간.
+  # 5분이면 복구 후 해결 메시지가 최대 5분 늦어서 1분으로 줄였다 (2026-11-27 시험에서 4분 지연)
+  group_interval: 1m
   repeat_interval: 4h
   routes:
     # AI 알람 분석 에이전트. 규칙에 ai_analyze: "true" 라벨을 붙인 알람만 보낸다.
