@@ -120,6 +120,34 @@ services:
       # 중복 방지 기록(SQLite). 재시작해도 같은 알람을 다시 분석하지 않도록 호스트에 둔다
       - {{ monitoring_data_dir }}/ai-analyzer:/data
 
+  # HolmesGPT: 에이전트의 요청을 받아 Prometheus·Loki를 직접 조회하며 원인을 조사한다 (http://holmes:5050)
+  # 모델 호출은 LiteLLM으로만 간다. AWS 키를 주지 않으므로 마스킹을 거치지 않고 Bedrock을 부를 수 없다
+  # 에이전트만 접근하면 되므로 호스트 포트를 열지 않는다
+  holmes:
+    image: {{ ai_holmes_image }}
+    container_name: holmes
+    restart: unless-stopped
+    logging: *journald
+    mem_limit: {{ ai_holmes_mem_limit }}
+    user: "{{ ai_holmes_uid }}:{{ ai_holmes_uid }}"
+    # 이미지 기본 진입점은 CLI라서 HTTP 서버를 직접 실행한다
+    entrypoint: ["python", "-u", "server.py"]
+    env_file:
+      - {{ monitoring_dir }}/holmes/holmes.env
+    volumes:
+      - {{ monitoring_dir }}/holmes/config.yaml:/etc/holmes/config.yaml:ro
+
+  # LiteLLM 마스킹 프록시 (DangUBI_AIOps): Holmes의 모델 요청을 마스킹한 뒤 Bedrock Haiku 4.5로 보낸다 (http://litellm:4000)
+  # 헬스체크는 이미지(Dockerfile)에 들어 있다. 데이터 폴더는 없다
+  litellm:
+    image: {{ ai_litellm_image }}
+    container_name: litellm
+    restart: unless-stopped
+    logging: *journald
+    mem_limit: {{ ai_litellm_mem_limit }}
+    env_file:
+      - {{ monitoring_dir }}/litellm/litellm.env
+
 networks:
   default:
     driver_opts:
