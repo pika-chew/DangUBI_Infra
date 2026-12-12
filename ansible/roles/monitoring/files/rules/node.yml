@@ -116,14 +116,23 @@ groups:
   - name: collector
     rules:
       # Alloy가 죽거나 전송이 끊기면 up 자체가 오지 않아 TargetDown(up == 0)이 울리지 않는다.
-      # 하루 안에 노드 메트릭을 보낸 적이 있는데 지금은 없는 노드를 찾는다.
-      # 노드를 일부러 없앤 경우에도 하루 동안 울리고, 하루 넘게 끊기면 사라진다.
+      # 위쪽 조건: 마지막 값이 들어온 지 90초(수집 3번)가 지난 노드. Prometheus는 끊긴 값을
+      #   5분 동안 살아 있는 것으로 보므로, "값이 사라졌는지"만 보면 5분 + for가 걸린다 (2026-11-27 시험에서 7분).
+      # 아래쪽 조건: 5분이 지나 값이 사라진 뒤에도 알람을 이어 간다. 하루 안에 노드 메트릭을 보낸 적이 있는데
+      #   지금은 없는 노드를 찾는다. 노드를 일부러 없앤 경우에도 하루 동안 울리고, 하루 넘게 끊기면 사라진다.
+      # 두 조건의 라벨이 같아 5분 경계에서 알람이 끊기지 않는다. 장애 후 약 3분이면 울린다.
       - alert: AlloyMetricsMissing
         expr: |
-          group by (cluster, instance) (max_over_time(up{job=~"node|integrations/unix"}[1d]))
-          unless
-          group by (cluster, instance) (up{job=~"node|integrations/unix"})
-        for: 2m
+          (
+            time() - max by (cluster, instance) (timestamp(up{job=~"node|integrations/unix"})) > 90
+          )
+          or
+          (
+            group by (cluster, instance) (max_over_time(up{job=~"node|integrations/unix"}[1d]))
+            unless
+            group by (cluster, instance) (up{job=~"node|integrations/unix"})
+          )
+        for: 1m
         labels:
           severity: critical
         annotations:
