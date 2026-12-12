@@ -2,10 +2,12 @@
 groups:
   - name: vault
     rules:
-      # sealed 상태에서는 /v1/sys/metrics가 응답하지 않아 up이 0이 된다.
+      # Vault가 죽으면 up이 0이 되고, sealed 상태에서는 메트릭이 응답하면서 vault_core_unsealed가 0이 된다.
+      # 처음에는 sealed면 up도 0이 된다고 봤지만, 2026-11-27 전원 시험에서 4분 넘게 sealed인데 up은 1이라
+      # 알림이 울리지 않았다. 그래서 두 조건을 함께 본다.
       # 재시작·재부팅 뒤 unseal을 잊으면 Vault를 쓰는 모든 서비스가 비밀값을 못 읽으므로 critical
       - alert: VaultSealedOrDown
-        expr: up{job="vault"} == 0
+        expr: up{job="vault"} == 0 or vault_core_unsealed{job="vault"} == 0
         for: 1m
         labels:
           severity: critical
