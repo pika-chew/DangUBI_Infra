@@ -37,3 +37,18 @@
     services: [ai-analyzer]
     state: present
     recreate: always
+
+# Holmes는 설정 파일(bind mount)과 env_file을 함께 쓰므로 다시 만든다
+- name: Restart holmes
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services: [holmes]
+    state: present
+    recreate: always
+
+- name: Restart litellm
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services: [litellm]
+    state: present
+    recreate: always

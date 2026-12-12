@@ -62,6 +62,23 @@ ai_analyzer_bedrock_model_id: global.amazon.nova-2-lite-v1:0
 ai_analyzer_slack_channel_id: C0CQ39GJNJD
 # 비공개 GHCR 이미지를 받을 계정. 토큰(read:packages)은 vault_ghcr_pull_token
 ghcr_pull_username: poatan2
+# holmes: Holmes 조사 (실패하면 위 Nova 모델로 기본 분석) / basic: Holmes를 부르지 않고 기본 분석만 (긴급 전환용)
+ai_analyzer_analysis_mode: holmes
+
+# ===== HolmesGPT (AI 에이전트의 조사 엔진) =====
+# 공식 이미지(공개 레지스트리). 버전과 digest를 고정한다 (로컬 시험 2-3~2-5를 이 이미지로 했다)
+ai_holmes_image: us-central1-docker.pkg.dev/genuine-flight-317411/devel/holmes:0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2
+# 공식 이미지는 사용자 지정이 없어 root로 뜬다. 쓰는 파일이 없어 nobody로 돌린다 (로컬에서 조사까지 확인)
+ai_holmes_uid: '65534'
+# 대기 중 약 380MB (로컬 측정). 조사 중 도구 결과를 메모리에 들고 있으므로 여유를 둔다
+ai_holmes_mem_limit: 1g
+# 조사 한 번에 도구를 부를 수 있는 최대 횟수. 기본값 100은 비용·시간이 너무 커서 줄인다
+ai_holmes_max_steps: 10
+
+# ===== LiteLLM 마스킹 프록시 (Holmes → Bedrock 사이) =====
+# 이미지 값(ai_litellm_image)은 ai_analyzer_image와 같은 파일(ai_analyzer_image.yml)에 AIOps Jenkins가 쓴다
+# 대기 중 약 390MB (로컬 측정)
+ai_litellm_mem_limit: 768m
 
 # 컨테이너 네트워크 MTU. VM NIC MTU보다 크면 큰 패킷이 버려져 HTTPS 연결이 멈춘다
 monitoring_docker_mtu: 1450
