@@ -14,6 +14,13 @@
 //   - Included regions: terraform_aws/**
 //   - 다른 strategy는 추가하지 않습니다. 함께 넣으면 경로 필터를 우회할 수 있습니다.
 //   - 수동 실행(Build Now)은 필터와 관계없이 실행됩니다.
+//   - 주기적 스캔(Branch indexing)이 시작한 빌드는 이 필터를 거치지 않는 것을 확인했습니다.
+//     (ansible만 바뀐 main 커밋에도 빌드가 돌았음) 그래서 Detect Changes stage에서 한 번 더 거릅니다.
+//
+// Detect Changes: terraform_aws/ 아래 변경이 없으면 이후 stage를 모두 건너뛰고 SUCCESS로 끝냅니다. (Slack 알림 없음)
+// - PR 빌드: 대상 브랜치와의 분기점부터 바뀐 파일
+// - main 빌드: 마지막 성공 빌드의 커밋부터 바뀐 파일. 승인 거절·실패로 적용되지 않은 변경이 있으면 다시 Plan까지 갑니다.
+// - 수동 실행이거나 비교 기준을 알 수 없으면(첫 빌드 등) 끝까지 실행합니다.
 //
 // 운영 Lambda 배포는 이 파이프라인이 담당합니다.
 // - Lambda Jenkins: ECR 업로드 → 임시 Lambda 배포·스모크 테스트 → 통과한 digest를 processing-image.auto.tfvars.json에 기록해 main에 push
@@ -53,7 +60,27 @@ pipeline {
         stage('Checkout') {
             steps {
                 cleanWs()
-                checkout scm
+                script {
+                    def scmVars = checkout scm
+                    // main 빌드에서 변경 여부를 판단할 기준 커밋 (마지막 성공 빌드)
+                    env.PREV_SUCCESS_COMMIT = scmVars.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''
+                }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = STAGE_NAME }
+                }
+            }
+        }
+
+        stage('Detect Changes') {
+            steps {
+                script {
+                    env.TF_CHANGED = detectTerraformChanges()
+                    if (env.TF_CHANGED != 'true') {
+                        currentBuild.description = "${TF_DIR} 변경 없음 (건너뜀)"
+                    }
+                }
             }
             post {
                 failure {
@@ -63,6 +90,10 @@ pipeline {
         }
 
         stage('Terraform Init') {
+            when {
+                beforeAgent true
+                environment name: 'TF_CHANGED', value: 'true'
+            }
             // AWS에 접근하는 stage(Init, Plan, Apply, Smoke Test)에만 Terraform 전용 IAM 사용자 키를 줍니다. (Secret text)
             environment {
                 AWS_ACCESS_KEY_ID     = credentials('aws-terraform-access-key-id')
@@ -92,6 +123,9 @@ pipeline {
         }
 
         stage('Static Check') {
+            when {
+                environment name: 'TF_CHANGED', value: 'true'
+            }
             parallel {
                 stage('Format') {
                     agent {
@@ -188,6 +222,10 @@ pipeline {
         }
 
         stage('Security') {
+            when {
+                beforeAgent true
+                environment name: 'TF_CHANGED', value: 'true'
+            }
             agent {
                 docker {
                     image "bridgecrew/checkov:${CHECKOV_VERSION}"
@@ -229,6 +267,10 @@ pipeline {
         }
 
         stage('Plan') {
+            when {
+                beforeAgent true
+                environment name: 'TF_CHANGED', value: 'true'
+            }
             environment {
                 AWS_ACCESS_KEY_ID     = credentials('aws-terraform-access-key-id')
                 AWS_SECRET_ACCESS_KEY = credentials('aws-terraform-secret-access-key')
@@ -259,6 +301,10 @@ pipeline {
         }
 
         stage('Analyze') {
+            when {
+                beforeAgent true
+                environment name: 'TF_CHANGED', value: 'true'
+            }
             agent {
                 docker {
                     image "python:${PYTHON_VERSION}"
@@ -287,6 +333,7 @@ pipeline {
             when {
                 allOf {
                     branch 'main'
+                    environment name: 'TF_CHANGED', value: 'true'
                     environment name: 'HAS_CHANGES', value: 'true'
                 }
             }
@@ -320,6 +367,7 @@ pipeline {
                 beforeAgent true    // 건너뛸 때 컨테이너를 띄우지 않도록 agent 전에 조건을 확인합니다.
                 allOf {
                     branch 'main'
+                    environment name: 'TF_CHANGED', value: 'true'
                     environment name: 'HAS_CHANGES', value: 'true'
                 }
             }
@@ -350,7 +398,10 @@ pipeline {
                 AWS_SECRET_ACCESS_KEY = credentials('aws-terraform-secret-access-key')
             }
             when {
-                branch 'main'
+                allOf {
+                    branch 'main'
+                    environment name: 'TF_CHANGED', value: 'true'
+                }
             }
             steps {
                 script {
@@ -398,6 +449,10 @@ pipeline {
         }
         success {
             script {
+                // terraform_aws 변경이 없어 건너뛴 빌드는 알리지 않습니다. (ansible 등 다른 폴더 커밋마다 알림이 쌓이지 않게)
+                if (env.TF_CHANGED != 'true') {
+                    return
+                }
                 def result = env.BRANCH_NAME != 'main' ? 'Plan 완료 (main에 머지되면 적용)'
                            : env.HAS_CHANGES == 'true' ? '적용 완료'
                            : '변경 없음'
@@ -441,4 +496,34 @@ pipeline {
             cleanWs()
         }
     }
+}
+
+// terraform_aws/ 아래 파일이 바뀌었으면 'true'. 판단할 수 없으면 안전하게 'true'를 돌려줍니다.
+def detectTerraformChanges() {
+    if (currentBuild.getBuildCauses('hudson.model.Cause$UserIdCause')) {
+        echo '직접 실행(Build Now): 변경 여부와 관계없이 끝까지 실행합니다.'
+        return 'true'
+    }
+
+    def base = ''
+    if (env.CHANGE_ID) {
+        // PR 빌드: 대상 브랜치와의 분기점. PR과 대상 브랜치를 합친 커밋에서도 PR이 바꾼 파일만 남습니다.
+        base = sh(script: "git merge-base HEAD origin/${env.CHANGE_TARGET} 2>/dev/null || true", returnStdout: true).trim()
+    } else if (env.PREV_SUCCESS_COMMIT) {
+        // main 빌드: 마지막 성공 빌드의 커밋이 이 저장소에 있을 때만 쓴다 (강제 push 등으로 사라졌으면 끝까지 실행)
+        def exists = sh(script: "git cat-file -e ${env.PREV_SUCCESS_COMMIT}^{commit} 2>/dev/null", returnStatus: true) == 0
+        base = exists ? env.PREV_SUCCESS_COMMIT : ''
+    }
+    if (!base) {
+        echo '비교 기준 커밋을 찾지 못해 끝까지 실행합니다.'
+        return 'true'
+    }
+
+    def changed = sh(script: "git diff --name-only ${base} HEAD -- '${env.TF_DIR}/'", returnStdout: true).trim()
+    if (changed) {
+        echo "${base.substring(0, 7)} 이후 ${env.TF_DIR}/ 변경 파일:\n${changed}"
+        return 'true'
+    }
+    echo "${base.substring(0, 7)} 이후 ${env.TF_DIR}/ 변경이 없어 이후 stage를 건너뜁니다."
+    return 'false'
 }
