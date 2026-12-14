@@ -83,6 +83,13 @@ variable "customer_web_urls" {
   nullable = false
 }
 
+variable "amplify_github_access_token" {
+  description = "서울 개발 고객 웹의 Amplify 앱을 처음 만들 때 GitHub 연결에 사용하는 일회용 PAT"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "sqs_visibility_timeout_seconds" {
   description = "수집 워커가 메시지를 처리하는 동안 다른 워커에게 숨기는 시간. 실제 처리 시간에 맞춰 조정"
   type        = number
