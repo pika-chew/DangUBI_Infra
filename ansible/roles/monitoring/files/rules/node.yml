@@ -5,10 +5,31 @@ groups:
   - name: node
     rules:
       # 읽기 전용이나 메모리 기반 파일시스템은 제외한다. (원래 꽉 차 있거나 쓸 일이 없는 경우가 많아 알림이 의미 없이 울린다.)
+      #
+      # 물리 노드(os-ctl*, os-cmp*)의 루트(/)는 기준을 따로 둔다.
+      # cinder·swift 이미지 파일이 /에 미리 끝까지 할당돼 있어(sparse 아님, 2026-12-14 확인) 그만큼은 처음부터 "사용 중"으로 잡힌다.
+      #   ctl: 233G 중 cinder_data.img 95G 고정 (ctl1의 swift.img는 /srv/backup 별도 디스크라 /와 무관)
+      #   cmp: 457~468G 중 cinder_data.img 150G + swift.img 100G = 250G 고정
+      # 그래서 고정분을 뺀 실제 가용 용량 기준 15%·5%를 전체 용량 기준으로 바꿔 쓴다.
+      #   ctl: 138G의 15% = 전체의 8.9% → 10%, 5% = 3.0% → 3%
+      #   cmp: 207~218G의 15% = 전체의 약 7% → 7%, 5% = 약 2.3% → 3% (조금 일찍 울리도록 올림)
+      # 그 밖의 머신·마운트(ctl1 /srv/backup 포함)는 기존 기준(15%·5%)을 그대로 쓴다.
+      # 알림 이름은 나누지 않는다. Alertmanager 억제 규칙과 AI 분석 경로(ai_analyze)가 이름으로 묶여 있기 때문이다.
+      # PromQL에서 and는 or보다 먼저 계산되므로 or 묶음 전체를 괄호로 감싼다.
       - alert: NodeDiskAlmostFull
         expr: |
-          node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}
-            / node_filesystem_size_bytes * 100 < 15
+          (
+            node_filesystem_avail_bytes{cluster="openstack", instance=~"os-ctl\\d+", mountpoint="/"}
+              / node_filesystem_size_bytes * 100 < 10
+            or
+            node_filesystem_avail_bytes{cluster="openstack", instance=~"os-cmp\\d+", mountpoint="/"}
+              / node_filesystem_size_bytes * 100 < 7
+            or
+            node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}
+              / node_filesystem_size_bytes * 100 < 15
+            unless on (cluster, instance, mountpoint)
+              node_filesystem_size_bytes{cluster="openstack", instance=~"os-(ctl|cmp)\\d+", mountpoint="/"}
+          )
           and node_filesystem_readonly == 0
         for: 10m
         labels:
@@ -17,10 +38,18 @@ groups:
         annotations:
           summary: "{{ $labels.instance }}의 {{ $labels.mountpoint }} 남은 공간 {{ $value | printf \"%.1f\" }}%"
 
+      # 기준을 나누는 이유는 NodeDiskAlmostFull 주석 참고
       - alert: NodeDiskCritical
         expr: |
-          node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}
-            / node_filesystem_size_bytes * 100 < 5
+          (
+            node_filesystem_avail_bytes{cluster="openstack", instance=~"os-(ctl|cmp)\\d+", mountpoint="/"}
+              / node_filesystem_size_bytes * 100 < 3
+            or
+            node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs"}
+              / node_filesystem_size_bytes * 100 < 5
+            unless on (cluster, instance, mountpoint)
+              node_filesystem_size_bytes{cluster="openstack", instance=~"os-(ctl|cmp)\\d+", mountpoint="/"}
+          )
           and node_filesystem_readonly == 0
         for: 2m
         labels:
