@@ -2,6 +2,8 @@
 # 비밀값은 같은 디렉토리의 vault.yml(ansible-vault로 암호화)에 vault_ 접두어로 둔다
 grafana_admin_password: "{{ vault_grafana_admin_password }}"
 alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url }}"
+# data-pipeline 채널 웹훅. 규칙에 domain: data-pipeline이 붙은 알람만 이 채널로 간다
+alertmanager_data_pipeline_slack_webhook_url: "{{ vault_alertmanager_data_pipeline_slack_webhook_url }}"
 # Watchdog 하트비트를 받을 Healthchecks.io 핑 URL. 값이 없으면 Watchdog은 버린다
 alertmanager_healthchecks_ping_url: "{{ vault_alertmanager_healthchecks_ping_url | default('') }}"
 # openstack-exporter가 쓰는 OpenStack admin 계정 비밀번호

@@ -1,6 +1,10 @@
-# 웹훅 URL은 Vault 값(vault_alertmanager_slack_webhook_url)에서 온다. 채널은 웹훅을 만들 때 정해진다.
+# 웹훅 URL은 Vault 값에서 오고, 채널은 웹훅을 만들 때 정해진다.
+# 이 파일은 0644라 URL을 직접 쓰지 않는다. Ansible이 URL을 같은 폴더의 secrets/ 아래 파일(0400, nobody 소유)로 쓰고 여기서는 경로만 가리킨다
+#   secrets/slack-webhook                 기본 채널 (vault_alertmanager_slack_webhook_url)
+#   secrets/slack-data-pipeline-webhook   data-pipeline 채널 (vault_alertmanager_data_pipeline_slack_webhook_url)
+#   secrets/healthchecks-ping-url         Watchdog 하트비트 (vault_alertmanager_healthchecks_ping_url)
 global:
-  slack_api_url: "{{ alertmanager_slack_webhook_url }}"
+  slack_api_url_file: /etc/alertmanager/secrets/slack-webhook
 
 # Slack 메시지 양식(제목·색·본문). templates/slack.tmpl.j2를 렌더링해 같은 폴더에 둔다
 templates:
@@ -35,6 +39,15 @@ route:
 {% else %}
       receiver: "null"
 {% endif %}
+
+    # 데이터 파이프라인 알람(규칙에 domain: data-pipeline)은 data-pipeline 채널로만 보낸다.
+    # 사건형(type: event)은 아래 기본 경로와 같은 이유로 RESOLVED를 보내지 않는다.
+    # daily-pipeline Job 실패(KubeJobFailed)는 이 라벨이 없어 기존 채널로 간다
+    - matchers: ['domain = "data-pipeline"']
+      receiver: slack-data-pipeline
+      routes:
+        - matchers: ['type = "event"']
+          receiver: slack-data-pipeline-event
 
     # 사건형 알림(규칙에 type: event). "최근 N분 안에 일이 있었다"는 조건이라 시간이 지나면 저절로 풀린다.
     # 이때의 RESOLVED는 문제가 해결됐다는 뜻이 아니므로 보내지 않는다.
@@ -79,7 +92,7 @@ receivers:
   # Watchdog 하트비트. Healthchecks.io는 핑 URL로 오는 POST를 신호로 받는다(본문은 보지 않음)
   - name: healthchecks
     webhook_configs:
-      - url: "{{ alertmanager_healthchecks_ping_url }}"
+      - url_file: /etc/alertmanager/secrets/healthchecks-ping-url
         send_resolved: false
 {% endif %}
 
@@ -96,6 +109,27 @@ receivers:
   - name: slack-event
     slack_configs:
       - send_resolved: false
+        title_link: ""
+        pretext: '{{ template "dangubi.pretext" . }}'
+        title: '{{ template "dangubi.title" . }}'
+        color: '{{ template "dangubi.color" . }}'
+        text: '{{ template "dangubi.text" . }}'
+
+  # data-pipeline 채널. 양식은 기본 채널과 같고 웹훅만 다르다
+  - name: slack-data-pipeline
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-data-pipeline-webhook
+        send_resolved: true
+        title_link: ""
+        pretext: '{{ template "dangubi.pretext" . }}'
+        title: '{{ template "dangubi.title" . }}'
+        color: '{{ template "dangubi.color" . }}'
+        text: '{{ template "dangubi.text" . }}'
+
+  - name: slack-data-pipeline-event
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-data-pipeline-webhook
+        send_resolved: false
         title_link: ""
         pretext: '{{ template "dangubi.pretext" . }}'
         title: '{{ template "dangubi.title" . }}'

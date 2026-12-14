@@ -45,6 +45,14 @@
     fail_msg: "Holmes·LiteLLM 설정이 없습니다. ai_analyzer_image.yml의 ai_litellm_image와 vault.yml의 vault_ai_litellm_master_key, vault_ai_holmes_api_key를 확인하세요."
   no_log: true
 
+- name: Verify Alertmanager Slack webhooks are set
+  ansible.builtin.assert:
+    that:
+      - alertmanager_slack_webhook_url | default('') | length > 0
+      - alertmanager_data_pipeline_slack_webhook_url | default('') | length > 0
+    fail_msg: "Alertmanager Slack 웹훅이 없습니다. vault.yml에 vault_alertmanager_slack_webhook_url, vault_alertmanager_data_pipeline_slack_webhook_url을 추가하세요."
+  no_log: true
+
 - name: Verify Docker Compose is available
   ansible.builtin.command: docker compose version
   changed_when: false
@@ -58,6 +66,8 @@
     - prometheus/rules
     - alertmanager
     - loki
+    # Loki 로그 기반 알림 규칙. auth_enabled: false라 테넌트 폴더 이름이 fake다
+    - loki/rules/fake
     - grafana/provisioning/datasources
     - openstack-exporter
     - ai-analyzer
@@ -94,6 +104,33 @@
     mode: '0644'
   notify: Restart prometheus
 
+# 웹훅·핑 URL은 alertmanager.yml(0644)에 넣지 않고 따로 둔다. 컨테이너 사용자(nobody, 65534)만 읽는다
+- name: Create Alertmanager secrets directory
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/alertmanager/secrets"
+    state: directory
+    owner: '65534'
+    group: '65534'
+    mode: '0500'
+
+- name: Write Alertmanager webhook files
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ monitoring_dir }}/alertmanager/secrets/{{ item.name }}"
+    owner: '65534'
+    group: '65534'
+    mode: '0400'
+  loop:
+    - { name: slack-webhook, value: "{{ alertmanager_slack_webhook_url }}" }
+    - { name: slack-data-pipeline-webhook, value: "{{ alertmanager_data_pipeline_slack_webhook_url }}" }
+    - { name: healthchecks-ping-url, value: "{{ alertmanager_healthchecks_ping_url }}" }
+  # 핑 URL이 없으면 alertmanager.yml에서 healthchecks receiver를 만들지 않으므로 파일도 쓰지 않는다
+  when: item.value | length > 0
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  notify: Restart alertmanager
+
 - name: Render Alertmanager config
   ansible.builtin.template:
     src: alertmanager.yml.j2
@@ -113,6 +150,14 @@
   ansible.builtin.template:
     src: loki-config.yml.j2
     dest: "{{ monitoring_dir }}/loki/loki-config.yml"
+    mode: '0644'
+  notify: Restart loki
+
+# 규칙 파일은 {{ $labels }} 같은 템플릿 문법을 쓰므로 Jinja 렌더링 없이 복사. ruler는 시작할 때와 주기적으로 다시 읽는다
+- name: Copy Loki alert rules
+  ansible.builtin.copy:
+    src: loki-rules/
+    dest: "{{ monitoring_dir }}/loki/rules/fake/"
     mode: '0644'
   notify: Restart loki
 

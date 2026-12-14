@@ -48,5 +48,18 @@ compactor:
   retention_delete_delay: 2h
   delete_request_store: filesystem
 
+# 로그 기반 알림. 규칙은 files/loki-rules/를 Ansible이 /etc/loki/rules/fake/로 복사한 것이다
+# (auth_enabled: false면 테넌트 이름이 fake라 그 폴더만 읽는다). 알림은 같은 Compose 네트워크의 Alertmanager로 보낸다
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /etc/loki/rules
+  # 규칙을 평가할 때 쓰는 작업 폴더. /etc/loki는 읽기 전용이라 데이터 폴더에 둔다
+  rule_path: /loki/ruler-scratch
+  alertmanager_url: http://alertmanager:9093
+  # /loki/api/v1/rules로 읽힌 규칙을 확인할 수 있게 한다 (local 저장소라 API로 수정은 안 된다)
+  enable_api: true
+
 analytics:
   reporting_enabled: false
