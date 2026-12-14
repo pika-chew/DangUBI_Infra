@@ -36,6 +36,11 @@ pipeline {
         skipDefaultCheckout()
     }
 
+    parameters {
+        booleanParam(name: 'BOOTSTRAP_AMPLIFY', defaultValue: false,
+                     description: 'Amplify 앱을 처음 생성할 때만 저장된 GitHub 연결 토큰을 사용합니다.')
+    }
+
     environment {
         TF_DIR              = 'terraform_aws'
         TF_VERSION          = '1.17.0'
@@ -286,8 +291,21 @@ pipeline {
             steps {
                 dir(TF_DIR) {
                     // 다른 브랜치 빌드와 state lock이 겹치면 최대 5분까지 기다립니다.
+                    script {
+                        def createPlan = {
+                            sh 'terraform plan -no-color -lock-timeout=5m -out=tfplan'
+                        }
+
+                        if (env.BRANCH_NAME == 'main' && params.BOOTSTRAP_AMPLIFY) {
+                            withCredentials([string(credentialsId: 'amplify-github-access-token',
+                                                    variable: 'TF_VAR_amplify_github_access_token')]) {
+                                createPlan()
+                            }
+                        } else {
+                            createPlan()
+                        }
+                    }
                     sh '''
-                        terraform plan -no-color -lock-timeout=5m -out=tfplan
                         terraform show -no-color tfplan > tfplan.txt
                         terraform show -json tfplan > tfplan.json
                     '''
