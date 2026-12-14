@@ -13,6 +13,11 @@ output "alarm_topic_arn" {
   value       = aws_sns_topic.alarms.arn
 }
 
+output "data_pipeline_alarm_topic_arn" {
+  description = "Slack data-pipeline 채널로 보낼 알람이 게시하는 SNS 토픽 ARN"
+  value       = aws_sns_topic.data_pipeline_alarms.arn
+}
+
 output "chatbot_role_arn" {
   description = "콘솔 Slack 채널 설정에서 선택할 IAM 역할 ARN"
   value       = aws_iam_role.chatbot.arn
