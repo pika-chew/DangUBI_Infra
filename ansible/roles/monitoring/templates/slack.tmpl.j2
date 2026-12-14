@@ -131,10 +131,13 @@
 {{- end -}}
 {{- end }}
 
-{{/* PostgreSQL Explore 링크. 최근 24시간 범위로 연다 (쿼리의 $__timeFilter가 이 범위를 쓴다) */}}
+{{/*
+  PostgreSQL Explore 링크. 최근 24시간 범위로 연다 (쿼리의 $__timeFilter가 이 범위를 쓴다).
+  js는 작은따옴표를 \'로 바꾸는데 JSON에서는 잘못된 이스케이프라, 그 부분만 다시 '로 되돌린다
+*/}}
 {{ define "dangubi.dp.sql_url" -}}
 {{ template "dangubi.grafana_url" }}/explore?orgId=1&schemaVersion=1&panes=
-{{- printf `{"a":{"datasource":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}","queries":[{"refId":"A","datasource":{"type":"grafana-postgresql-datasource","uid":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}"},"rawSql":"%s","format":"table","rawQuery":true,"editorMode":"code"}],"range":{"from":"now-24h","to":"now"}}}` (js .Annotations.sql_query) | urlquery }}
+{{- printf `{"a":{"datasource":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}","queries":[{"refId":"A","datasource":{"type":"grafana-postgresql-datasource","uid":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}"},"rawSql":"%s","format":"table","rawQuery":true,"editorMode":"code"}],"range":{"from":"now-24h","to":"now"}}}` (js .Annotations.sql_query | reReplaceAll `\\'` `'`) | urlquery }}
 {{- end }}
 
 {{ define "dangubi.dp.link" -}}
