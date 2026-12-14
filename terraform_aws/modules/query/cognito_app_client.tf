@@ -13,8 +13,8 @@ resource "aws_cognito_user_pool_client" "customer_web" {
   )
 
   supported_identity_providers = ["COGNITO"]
-  callback_urls                = [var.customer_web_urls.callback_url]
-  logout_urls                  = [var.customer_web_urls.logout_url]
+  callback_urls                = concat([var.customer_web_urls.callback_url], [for web in var.customer_web_hosting[*] : "${web.origin}/auth/callback"])
+  logout_urls                  = concat([var.customer_web_urls.logout_url], [for web in var.customer_web_hosting[*] : "${web.origin}/"])
 
   prevent_user_existence_errors = "ENABLED"
   read_attributes               = ["email", "email_verified"]

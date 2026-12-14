@@ -21,6 +21,12 @@ variable "log_retention_days" {
   type        = number
 }
 
+variable "customer_web_hosting" {
+  description = "Cognito 콜백과 HTTP API CORS에 추가할 고객 웹 호스팅 주소"
+  type        = object({ origin = string })
+  default     = null
+}
+
 variable "image_uri" {
   description = "DangUBI_Query의 arm64 Lambda 이미지 URI. null이면 조회 함수를 생성하지 않습니다."
   type        = string

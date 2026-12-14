@@ -2,6 +2,16 @@ resource "aws_apigatewayv2_api" "customer_query" {
   name          = "${var.name_prefix}-customer-query"
   description   = "Customer score query API"
   protocol_type = "HTTP"
+
+  dynamic "cors_configuration" {
+    for_each = var.customer_web_hosting[*]
+
+    content {
+      allow_origins = [cors_configuration.value.origin]
+      allow_methods = ["GET", "POST", "OPTIONS"]
+      allow_headers = ["authorization", "content-type", "idempotency-key"]
+    }
+  }
 }
 
 resource "aws_apigatewayv2_authorizer" "customer_query" {

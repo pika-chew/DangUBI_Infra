@@ -53,6 +53,11 @@ output "customer_query_api_url" {
   value       = module.query.customer_query_api_url
 }
 
+output "customer_web_hosting_url" {
+  description = "Amplify Hosting에 배포하는 고객 웹 기본 주소"
+  value       = one(local.customer_web_hosting[*].origin)
+}
+
 output "customer_score_query_repository_url" {
   description = "Jenkins에서 고객 점수 조회 Lambda 이미지를 업로드할 ECR 주소"
   value       = module.query.customer_score_query_repository_url

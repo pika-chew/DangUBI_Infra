@@ -69,6 +69,7 @@ module "query" {
   name_prefix                 = local.name_prefix
   aws_account_id              = var.aws_account_id
   customer_web_urls           = var.customer_web_urls
+  customer_web_hosting        = local.customer_web_hosting
   log_retention_days          = var.cloudwatch_log_retention_days
   image_uri                   = var.customer_score_query_image_uri
   post_confirmation           = module.event.post_confirmation
