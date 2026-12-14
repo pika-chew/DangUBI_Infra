@@ -31,20 +31,16 @@ variable "ubuntu_image_name" {
 variable "flavor_names" {
   description = "기존 VM의 Nova Flavor 이름입니다."
   type = object({
-    observability  = string
-    vault          = string
-    jenkins        = string
-    k8s_control    = string
-    k8s_worker     = string
-    k8s_worker_cmp = string
+    observability = string
+    vault         = string
+    jenkins       = string
+    k8s_control   = string
   })
   default = {
-    observability  = "observability"
-    vault          = "vault"
-    jenkins        = "jenkins2"
-    k8s_control    = "k8s-control"
-    k8s_worker     = "k8s-worker"
-    k8s_worker_cmp = "k8s-worker-cmp"
+    observability = "observability"
+    vault         = "vault"
+    jenkins       = "jenkins2"
+    k8s_control   = "k8s-control"
   }
 }
 

@@ -32,14 +32,12 @@ variable "k8s_control_flavor_id" {
   type        = string
 }
 
-variable "k8s_worker_flavor_id" {
-  description = "Kubernetes 워커 1~3이 사용하는 기존 Nova Flavor의 UUID입니다."
-  type        = string
-}
-
-variable "k8s_worker_cmp_flavor_id" {
-  description = "Kubernetes 워커 4가 사용하는 기존 Nova Flavor의 UUID입니다."
-  type        = string
+variable "existing_k8s_workers" {
+  description = "기존 Kubernetes 워커의 이름별 Nova VM UUID와 Neutron 포트 이름입니다."
+  type = map(object({
+    id        = string
+    port_name = string
+  }))
 }
 
 variable "expansion_flavor_ids" {

@@ -19,13 +19,17 @@ module "compute" {
   instance_ports = module.network.instance_ports
 
   # 기존 VM은 루트 디스크를 줄이는 resize를 피하기 위해 현재 Flavor를 사용합니다.
-  ubuntu_image_id          = data.openstack_images_image_v2.ubuntu.id
-  observability_flavor_id  = data.openstack_compute_flavor_v2.flavors["observability"].id
-  vault_flavor_id          = data.openstack_compute_flavor_v2.flavors["vault"].id
-  jenkins_flavor_id        = data.openstack_compute_flavor_v2.flavors["jenkins"].id
-  k8s_control_flavor_id    = data.openstack_compute_flavor_v2.flavors["k8s_control"].id
-  k8s_worker_flavor_id     = data.openstack_compute_flavor_v2.flavors["k8s_worker"].id
-  k8s_worker_cmp_flavor_id = data.openstack_compute_flavor_v2.flavors["k8s_worker_cmp"].id
+  ubuntu_image_id         = data.openstack_images_image_v2.ubuntu.id
+  observability_flavor_id = data.openstack_compute_flavor_v2.flavors["observability"].id
+  vault_flavor_id         = data.openstack_compute_flavor_v2.flavors["vault"].id
+  jenkins_flavor_id       = data.openstack_compute_flavor_v2.flavors["jenkins"].id
+  k8s_control_flavor_id   = data.openstack_compute_flavor_v2.flavors["k8s_control"].id
+  existing_k8s_workers = {
+    for name, port in local.existing_worker_ports : port.vm_name => {
+      id        = data.openstack_compute_instance_v2.existing[name].id
+      port_name = name
+    }
+  }
 
   expansion_flavor_ids     = { for role, flavor in openstack_compute_flavor_v2.expansion : role => flavor.id }
   cmp2_hypervisor_hostname = var.cmp2_hypervisor_hostname
