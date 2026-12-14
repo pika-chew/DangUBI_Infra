@@ -17,5 +17,5 @@ resource "aws_apigatewayv2_route" "customer_score_query" {
   target               = "integrations/${one(aws_apigatewayv2_integration.customer_score_query[*].id)}"
   authorization_type   = "JWT"
   authorizer_id        = aws_apigatewayv2_authorizer.customer_query.id
-  authorization_scopes = [one(aws_cognito_resource_server.customer_scores.scope_identifiers)]
+  authorization_scopes = concat(tolist(aws_cognito_resource_server.customer_scores.scope_identifiers), var.direct_login_scopes)
 }
