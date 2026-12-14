@@ -78,8 +78,19 @@ terraform plan -out=lookup.tfplan
 terraform apply lookup.tfplan
 ```
 
-조회용 data 항목이 state에 추가될 수 있지만, 기존 VM이나 네트워크를 다시 import하는 작업은 아닙니다.
 이전 코드에서 만든 저장 계획은 적용하지 말고, 현재 코드로 새 계획을 만드세요.
+
+## 수동 교체한 Kubernetes 워커 1~4 인수
+
+Terraform은 `k8s-net`의 기존 워커 포트에서 현재 연결된 Nova VM UUID를 조회해
+`module.compute.openstack_compute_instance_v2.existing_k8s_workers`에 인수합니다.
+이전 워커 1~4 주소에는 `destroy = false`를 사용해 state의 연결만 해제합니다.
+VM의 이미지, Flavor, 디스크 구성은 보존하고, 포트와 VM이 일치하는지 확인합니다.
+
+각 워커가 plan에 `will be imported`로 표시되거나 변경 목록에서 빠져 있는지 확인하세요.
+VM에 생성·수정·교체가 표시되거나 state의 UUID가 현재 포트의 `device_id`와 다르면
+적용을 중단하고 바인딩을 확인하세요. 인수에만 적용하려면 다른 변경도 없는 계획을 사용하세요.
+워커 5의 기존 state는 `module.compute.openstack_compute_instance_v2.k8s_worker_5`로 이동합니다.
 
 ## UUID를 조회하는 방식
 
@@ -143,6 +154,6 @@ terraform plan
 
 ## 주의 사항
 
-`import_existing=false`는 import용 조회를 끄는 옵션이며, 생성을 막는 옵션은 아닙니다.
-운영 state가 없는 폴더에서 기본 plan을 실행하면 기존 리소스와 같은 이름의 자원을 새로 생성하려고 계획할 수 있습니다.
+`import_existing=false`는 워커 1~4 외의 초기 인수용 조회를 끕니다.
+운영 state가 없는 폴더에서 기본 plan을 실행하면 워커 1~4 외의 기존 리소스와 같은 이름의 자원을 새로 생성하려고 계획할 수 있습니다.
 새 환경에서 실행하려면 기존 프로젝트·이미지·Flavor·Nova 키페어 등이 필요합니다.

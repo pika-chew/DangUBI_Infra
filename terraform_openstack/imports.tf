@@ -1,5 +1,5 @@
-# 이 파일도 항상 읽히지만, import_existing=false이면 아래 조회와 import 대상은 모두 비어 있습니다.
-# 기존 state의 resource 주소와 for_each 키를 유지하므로 다시 import할 필요는 없습니다.
+# 워커 1~4는 현재 Neutron 포트에 연결된 VM을 관리 대상으로 가져옵니다.
+# 다른 기존 리소스의 초기 인수는 import_existing=true일 때만 진행합니다.
 variable "security_group_rule_import_ids" {
   description = "Horizon에서 확인한 보안 그룹 규칙 UUID를 그룹명/규칙명 키로 전달합니다."
   type        = map(string)
@@ -34,12 +34,17 @@ locals {
     "k8s-worker3-port"   = { network = "k8s-net", vm_name = "k8s-worker-3" }
     "k8s-worker4-port"   = { network = "k8s-net", vm_name = "k8s-worker-4" }
   }
+
+  existing_worker_ports = {
+    for name, port in local.import_ports : name => port if startswith(port.vm_name, "k8s-worker-")
+  }
+  instance_port_lookups = var.import_existing ? local.import_ports : local.existing_worker_ports
 }
 
 # 다른 프로젝트의 동명 리소스를 선택하지 않도록 소유자와 네트워크로도 범위를 좁힙니다.
 # 생성 예정인 리소스의 UUID에 의존하지 않도록 모듈의 resource 대신 별도 data로 조회합니다.
 data "openstack_networking_network_v2" "existing" {
-  for_each = var.import_existing ? local.import_networks : {}
+  for_each = { for name, project in local.import_networks : name => project if var.import_existing || name == "k8s-net" }
 
   name      = each.key
   tenant_id = data.openstack_identity_project_v3.projects[each.value].id
@@ -70,7 +75,7 @@ data "openstack_networking_port_v2" "router_interfaces" {
 }
 
 data "openstack_networking_port_v2" "existing" {
-  for_each = var.import_existing ? local.import_ports : {}
+  for_each = local.instance_port_lookups
 
   name       = each.key
   project_id = data.openstack_identity_project_v3.projects["ubi"].id
@@ -119,7 +124,7 @@ data "openstack_networking_secgroup_v2" "existing" {
 
 # Provider 3.4의 VM 단일 조회는 이름 검색을 지원하지 않아 포트에서 얻은 UUID를 사용합니다.
 data "openstack_compute_instance_v2" "existing" {
-  for_each = var.import_existing ? local.import_ports : {}
+  for_each = local.instance_port_lookups
 
   id = data.openstack_networking_port_v2.existing[each.key].device_id
 
@@ -132,7 +137,7 @@ data "openstack_compute_instance_v2" "existing" {
 }
 
 import {
-  for_each = data.openstack_networking_network_v2.existing
+  for_each = var.import_existing ? data.openstack_networking_network_v2.existing : {}
   to       = module.network.openstack_networking_network_v2.networks[each.key]
   id       = each.value.id
 }
@@ -216,7 +221,7 @@ import {
 }
 
 import {
-  for_each = { for name, port in local.import_ports : name => port if var.import_existing && startswith(port.vm_name, "k8s-worker-") }
-  to       = module.compute.openstack_compute_instance_v2.k8s_workers[each.value.vm_name]
+  for_each = local.existing_worker_ports
+  to       = module.compute.openstack_compute_instance_v2.existing_k8s_workers[each.value.vm_name]
   id       = data.openstack_compute_instance_v2.existing[each.key].id
 }
