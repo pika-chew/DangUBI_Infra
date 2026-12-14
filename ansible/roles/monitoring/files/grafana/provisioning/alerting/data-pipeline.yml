@@ -1,0 +1,132 @@
+# 데이터 파이프라인 알림 중 PostgreSQL을 직접 조회해야 하는 것 (Grafana 알림 규칙)
+# Grafana가 평가하고, 알림은 우리 Alertmanager로 넘겨 다른 알림과 같은 경로·양식으로 Slack에 간다.
+# 규칙에 domain: data-pipeline을 붙여 Alertmanager가 data-pipeline 채널로 보낸다.
+#
+apiVersion: 1
+
+# Grafana가 관리하는 알림은 모두 우리 Alertmanager로 보낸다 (Grafana 자체 알림 발송은 쓰지 않는다)
+contactPoints:
+  - orgId: 1
+    name: dangubi-alertmanager
+    receivers:
+      - uid: dangubi-alertmanager
+        type: prometheus-alertmanager
+        settings:
+          url: http://alertmanager:9093
+
+policies:
+  - orgId: 1
+    receiver: dangubi-alertmanager
+    group_by: [grafana_folder, alertname]
+    # 묶음·반복은 Alertmanager가 다시 하므로 여기서는 바로 넘긴다
+    group_wait: 0s
+    group_interval: 1m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: data-pipeline
+    folder: data-pipeline
+    interval: 1m
+    rules:
+      # daily-pipeline의 microtripCheckStep이 끝나면, 그 실행에서 검사한 trip 중 빈 구간(gap_count > 0, 4초 이상 공백)이 있는 trip 수를 알린다.
+      # MISMATCHED는 중복·범위 밖도 포함하므로 보지 않는다 (DangUBI_CronJob docs/microtrip-check-spec.md 1·3장).
+      # 1건 이상일 때만 울린다. Step이 끝난 지 30분이 지나면 행이 없어져(No data → Normal) 저절로 풀린다.
+      #
+      # 시간대: batch_step_execution 시각은 KST, trip_microtrip_check.checked_at은 UTC로 저장된다. 비교 전에 맞춘다.
+      # 숫자 열은 하나만 둘 수 있어 유실 trip 수만 숫자로 두고, 나머지는 문자열(= 알림 라벨)로 내보낸다.
+      - uid: dp-microtrip-gap
+        title: MicrotripGapDetected
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: cg64ex4w7yznkb
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: |
+                WITH last_step AS (
+                  SELECT (st.start_time AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'UTC' AS started_utc,
+                         (st.end_time   AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'UTC' AS ended_utc,
+                         to_char(st.end_time, 'HH24:MI') AS finished_kst,
+                         -- dailyJob의 대상 날짜(어제). 단독 microtripCheckJob은 날짜가 없어 빈 값이다
+                         (SELECT to_char(p.parameter_value::date, 'MM/DD')
+                            FROM batch_job_execution_params p
+                           WHERE p.job_execution_id = st.job_execution_id
+                             AND p.parameter_name = 'targetDate') AS data_date
+                  FROM batch_step_execution st
+                  WHERE st.step_name = 'microtripCheckStep'
+                    AND st.status = 'COMPLETED'
+                    AND st.end_time >= (now() AT TIME ZONE 'Asia/Seoul') - interval '30 minutes'
+                  ORDER BY st.end_time DESC
+                  LIMIT 1
+                )
+                SELECT count(*) FILTER (WHERE c.gap_count > 0) AS gap_trips,
+                       to_char(count(*), 'FM999,999,990') AS checked,
+                       to_char(100.0 * count(*) FILTER (WHERE c.gap_count > 0) / count(*), 'FM990.00') AS gap_pct,
+                       (coalesce(max(c.max_gap_ms) FILTER (WHERE c.gap_count > 0), 0) / 1000)::text AS max_gap_s,
+                       s.finished_kst,
+                       coalesce(s.data_date, '') AS data_date
+                FROM trip_microtrip_check c
+                JOIN last_step s
+                  ON c.checked_at BETWEEN s.started_utc - interval '1 second' AND s.ended_utc + interval '1 second'
+                GROUP BY s.finished_kst, s.data_date
+                HAVING count(*) > 0
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warning
+          domain: data-pipeline
+          # 하루 한 번 생기는 일이라 RESOLVED는 해결이 아니다. Alertmanager가 보내지 않는다
+          type: event
+          env: private
+          cluster: k8s
+        # data-pipeline 채널 양식(slack.tmpl.j2의 dangubi.dp.*)이 읽는 값:
+        #   title 제목 / summary 본문(Slack mrkdwn, 줄마다 "- ") / note 인용 한 줄
+        #   링크는 하나: dashboard_url(Grafana 경로) > log_query(Loki) > sql_query(PostgreSQL Explore) 순으로 있는 것
+        #   데이터 날짜는 data_date 라벨이 있으면 제목 뒤에 붙는다
+        annotations:
+          title: microtrip 유실 감지
+          summary: |-
+            - *유실 {{ printf "%.0f" $values.A.Value }}건* / 검사 {{ $labels.checked }}건 ({{ $labels.gap_pct }}%)
+            - 최대 공백 {{ $labels.max_gap_s }}초 · {{ $labels.finished_kst }} 검사 완료
+          note: 늦게 도착한 microtrip이면 다음 날 재검사에서 해결될 수 있습니다
+          # 유실 trip 한 줄마다 빈 구간의 수집 시각(collected_at, KST)을 gap_collected_at에 모아 보여 준다.
+          # 빈 구간 계산은 검사 스펙 3장과 같다: (시작-2초) → 범위 안 collected_at → 종료를 이어 4초 이상 벌어진 곳.
+          # $__timeFilter는 링크의 시간 범위(최근 24시간)로 바뀐다. 한 줄로 접혀 링크에 들어간다
+          sql_query: >-
+            WITH g AS (
+              SELECT c.trip_id, c.status, c.gap_count, c.max_gap_ms, c.checked_at
+              FROM trip_microtrip_check c
+              WHERE c.gap_count > 0 AND $__timeFilter(c.checked_at)
+              ORDER BY c.max_gap_ms DESC LIMIT 200
+            ), pts AS (
+              SELECT g.trip_id, t.started_at - interval '2 seconds' AS at FROM g JOIN trip t ON t.id = g.trip_id
+              UNION
+              SELECT g.trip_id, t.ended_at FROM g JOIN trip t ON t.id = g.trip_id
+              UNION
+              SELECT m.trip_id, m.collected_at FROM g JOIN trip t ON t.id = g.trip_id
+              JOIN trip_microtrip m ON m.trip_id = g.trip_id AND m.collected_at >= t.started_at AND m.collected_at < t.ended_at
+            ), seq AS (
+              SELECT trip_id, at, lag(at) OVER (PARTITION BY trip_id ORDER BY at) AS prev FROM pts
+            )
+            SELECT g.trip_id, g.status, g.gap_count, g.max_gap_ms / 1000 AS max_gap_s, g.checked_at,
+                   string_agg(to_char((s.prev AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul', 'MM/DD HH24:MI:SS')
+                              || '~' || to_char((s.at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul', 'HH24:MI:SS'),
+                              ', ' ORDER BY s.prev) AS gap_collected_at
+            FROM g JOIN seq s ON s.trip_id = g.trip_id AND s.at - s.prev >= interval '4 seconds'
+            GROUP BY g.trip_id, g.status, g.gap_count, g.max_gap_ms, g.checked_at
+            ORDER BY g.max_gap_ms DESC, g.trip_id
+          link_text: 유실 trip 보기
