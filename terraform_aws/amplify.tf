@@ -36,6 +36,11 @@ resource "aws_amplify_app" "customer_web" {
     target = "/index.html"
     status = "200"
   }
+
+  lifecycle {
+    # 최초 생성에만 GitHub 토큰을 보내고 이후 빈 값으로 갱신하지 않습니다.
+    ignore_changes = [access_token]
+  }
 }
 
 resource "aws_amplify_branch" "customer_web" {
