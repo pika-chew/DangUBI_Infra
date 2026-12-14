@@ -3,6 +3,9 @@ locals {
 
   is_ubi_dev_seoul = local.name_prefix == "ubi-dev" && var.aws_account_id == "821527508076" && var.aws_region == "ap-northeast-2"
 
+  # 직접 로그인으로 발급한 Cognito 액세스 토큰에는 사용자 풀의 기본 스코프가 들어갑니다.
+  customer_direct_login_scopes = local.is_ubi_dev_seoul ? ["aws.cognito.signin.user.admin"] : []
+
   service_firehose_destination = local.is_ubi_dev_seoul ? {
     time_zone = "Asia/Seoul"
   } : null
@@ -74,6 +77,7 @@ module "query" {
   image_uri                   = var.customer_score_query_image_uri
   post_confirmation           = module.event.post_confirmation
   vehicle_registration_scopes = module.event.vehicle_registration_scopes
+  direct_login_scopes         = local.customer_direct_login_scopes
 }
 
 module "event" {
@@ -86,6 +90,7 @@ module "event" {
   image_uri               = var.event_image_uri
   customer_user_pool_id   = module.query.customer_user_pool_id
   customer_user_pool_name = module.query.customer_user_pool_name
+  direct_login_scopes     = local.customer_direct_login_scopes
   customer_api = {
     id            = module.query.customer_query_api_id
     execution_arn = module.query.customer_query_api_execution_arn

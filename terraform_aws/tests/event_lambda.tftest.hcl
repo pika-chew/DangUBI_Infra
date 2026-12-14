@@ -90,7 +90,8 @@ run "connect_event_lambdas" {
   }
 
   variables {
-    image_uri = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-user-events@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    image_uri           = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-user-events@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    direct_login_scopes = ["aws.cognito.signin.user.admin"]
   }
 
   assert {
@@ -121,13 +122,13 @@ run "connect_event_lambdas" {
       aws_apigatewayv2_route.vehicle_registration[0].route_key == "POST /me/vehicles" &&
       aws_apigatewayv2_route.vehicle_registration[0].authorization_type == "JWT" &&
       aws_apigatewayv2_route.vehicle_registration[0].authorizer_id == var.customer_api.authorizer_id &&
-      one(aws_apigatewayv2_route.vehicle_registration[0].authorization_scopes) == "customer-vehicles/register" &&
+      toset(aws_apigatewayv2_route.vehicle_registration[0].authorization_scopes) == toset(["customer-vehicles/register", "aws.cognito.signin.user.admin"]) &&
       one(output.vehicle_registration_scopes) == "customer-vehicles/register" &&
       aws_apigatewayv2_integration.vehicle_registration[0].payload_format_version == "2.0" &&
       aws_apigatewayv2_integration.vehicle_registration[0].integration_uri == aws_lambda_function.event["vehicle-registration"].invoke_arn &&
       one(aws_lambda_permission.event_vehicle_registration[*].source_arn) == "${var.customer_api.execution_arn}/${var.customer_api.stage_name}/POST/me/vehicles"
     )
-    error_message = "Vehicle registration must use the customer JWT authorizer, the write scope, and the payload 2.0 integration."
+    error_message = "Vehicle registration must accept the write scope or the direct sign-in scope through the customer JWT authorizer and use the payload 2.0 integration."
   }
 
   assert {
@@ -155,6 +156,8 @@ run "connect_customer_pool_and_client" {
     }
     post_confirmation           = run.connect_event_lambdas.post_confirmation
     vehicle_registration_scopes = run.connect_event_lambdas.vehicle_registration_scopes
+    direct_login_scopes         = ["aws.cognito.signin.user.admin"]
+    image_uri                   = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-customer-score-query@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
 
   override_resource {
@@ -164,11 +167,38 @@ run "connect_customer_pool_and_client" {
     }
   }
 
+  override_resource {
+    target = aws_apigatewayv2_api.customer_query
+    values = {
+      execution_arn = "arn:aws:execute-api:ap-northeast-2:821527508076:mockapi"
+    }
+  }
+
+  override_resource {
+    target = aws_cloudwatch_log_group.customer_query_api
+    values = {
+      arn = "arn:aws:logs:ap-northeast-2:821527508076:log-group:/aws/apigateway/ubi-dev-customer-query"
+    }
+  }
+
   assert {
     condition = (
       one(aws_cognito_user_pool.customers.lambda_config).post_confirmation == run.connect_event_lambdas.post_confirmation.lambda_arn &&
       toset(aws_cognito_user_pool_client.customer_web.allowed_oauth_scopes) == toset(["openid", "customer-scores/read", "customer-vehicles/register"])
     )
     error_message = "The existing customer pool and web client must use the Event trigger and registration scope."
+  }
+
+  assert {
+    condition = (
+      length(aws_apigatewayv2_route.customer_score_query) == 6 &&
+      alltrue([
+        for route in aws_apigatewayv2_route.customer_score_query :
+        route.authorization_type == "JWT" &&
+        route.authorizer_id == aws_apigatewayv2_authorizer.customer_query.id &&
+        toset(route.authorization_scopes) == toset(["customer-scores/read", "aws.cognito.signin.user.admin"])
+      ])
+    )
+    error_message = "All customer query routes must accept the read scope or the direct sign-in scope through the customer JWT authorizer."
   }
 }

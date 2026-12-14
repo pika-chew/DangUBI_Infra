@@ -16,7 +16,7 @@ resource "aws_apigatewayv2_route" "vehicle_registration" {
   target               = "integrations/${aws_apigatewayv2_integration.vehicle_registration[count.index].id}"
   authorization_type   = "JWT"
   authorizer_id        = var.customer_api.authorizer_id
-  authorization_scopes = tolist(one(aws_cognito_resource_server.customer_vehicles[*].scope_identifiers))
+  authorization_scopes = concat(tolist(one(aws_cognito_resource_server.customer_vehicles[*].scope_identifiers)), var.direct_login_scopes)
 
   depends_on = [aws_lambda_permission.event_vehicle_registration]
 }

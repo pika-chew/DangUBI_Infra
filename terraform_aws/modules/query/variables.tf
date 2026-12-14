@@ -44,3 +44,9 @@ variable "vehicle_registration_scopes" {
   type        = list(string)
   default     = []
 }
+
+variable "direct_login_scopes" {
+  description = "기존 조회 스코프와 함께 허용하는 Cognito 직접 로그인 액세스 토큰 스코프"
+  type        = list(string)
+  default     = []
+}
