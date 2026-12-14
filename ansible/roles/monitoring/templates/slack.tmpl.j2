@@ -103,4 +103,59 @@
 {{ end -}}
 {{ end -}}
 {{- end }}
+
+{{/*
+  data-pipeline 채널 양식. 인프라 대상(클러스터·파드) 대신 "무엇이 얼마나"를 앞에 둔다.
+
+  ⚠️ microtrip 유실 감지 · 12/13 데이터
+  - *유실 11건* / 검사 12,370건 (0.09%)
+  - 최대 공백 8초 · 03:10 검사 완료
+  > 늦게 도착한 microtrip이면 다음 날 재검사에서 해결될 수 있습니다
+  유실 trip 보기
+
+  규칙의 annotation: title(없으면 alertname), summary(본문, 그대로 출력), note(인용 한 줄),
+  링크 하나: dashboard_url(Grafana 경로, 예: /d/<uid>) > log_query(Loki) > sql_query(PostgreSQL), 링크 글자는 link_text.
+  라벨 data_date가 있으면 제목 뒤에 "· <날짜> 데이터"를 붙인다.
+*/}}
+
+{{ define "dangubi.dp.name" }}{{ if .Annotations.title }}{{ .Annotations.title }}{{ else }}{{ .Labels.alertname }}{{ end }}{{ end }}
+
+{{ define "dangubi.dp.title" -}}
+{{- $first := index .Alerts 0 -}}
+{{- if eq .Status "firing" -}}
+{{- if eq .CommonLabels.severity "critical" }}🚨{{ else if eq .CommonLabels.severity "warning" }}⚠️{{ else }}📢{{ end }} {{ template "dangubi.dp.name" $first }}
+{{- with .CommonLabels.data_date }} · {{ . }} 데이터{{ end }}
+{{- if gt (len .Alerts.Firing) 1 }} · {{ len .Alerts.Firing }}건{{ end }}
+{{- else -}}
+✅ {{ template "dangubi.dp.name" $first }} · 해결
+{{- end -}}
+{{- end }}
+
+{{/* PostgreSQL Explore 링크. 최근 24시간 범위로 연다 (쿼리의 $__timeFilter가 이 범위를 쓴다) */}}
+{{ define "dangubi.dp.sql_url" -}}
+{{ template "dangubi.grafana_url" }}/explore?orgId=1&schemaVersion=1&panes=
+{{- printf `{"a":{"datasource":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}","queries":[{"refId":"A","datasource":{"type":"grafana-postgresql-datasource","uid":"{% endraw %}{{ grafana_postgres_datasource_uid }}{% raw %}"},"rawSql":"%s","format":"table","rawQuery":true,"editorMode":"code"}],"range":{"from":"now-24h","to":"now"}}}` (js .Annotations.sql_query) | urlquery }}
+{{- end }}
+
+{{ define "dangubi.dp.link" -}}
+{{- if .Annotations.dashboard_url }}<{{ template "dangubi.grafana_url" }}{{ .Annotations.dashboard_url }}|{{ if .Annotations.link_text }}{{ .Annotations.link_text }}{{ else }}대시보드 보기{{ end }}>
+{{- else if .Annotations.log_query }}{{ template "dangubi.logs_link" . }}
+{{- else if .Annotations.sql_query }}<{{ template "dangubi.dp.sql_url" . }}|{{ if .Annotations.link_text }}{{ .Annotations.link_text }}{{ else }}조회 결과 보기{{ end }}>
+{{- end -}}
+{{- end }}
+
+{{ define "dangubi.dp.text" -}}
+{{- if eq .Status "firing" -}}
+{{ range .Alerts.Firing -}}
+{{ .Annotations.summary }}
+{{ with .Annotations.note }}> {{ . }}
+{{ end -}}
+{{ template "dangubi.dp.link" . }}
+{{ end -}}
+{{- else -}}
+{{ range .Alerts.Resolved -}}
+- {{ template "dangubi.dp.name" . }} : {{ template "dangubi.resolved_time" . }}
+{{ end -}}
+{{- end -}}
+{{- end }}
 {% endraw %}

@@ -67,6 +67,7 @@
     - alertmanager
     - loki
     - grafana/provisioning/datasources
+    - grafana/provisioning/alerting
     - openstack-exporter
     - ai-analyzer
     - holmes
@@ -155,6 +156,14 @@
   ansible.builtin.copy:
     src: grafana/provisioning/datasources/
     dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/"
+    mode: '0644'
+  notify: Restart grafana
+
+# 알림 규칙·contact point. 알림 템플릿({{ }})을 쓰므로 Jinja 렌더링 없이 복사
+- name: Copy Grafana alerting provisioning
+  ansible.builtin.copy:
+    src: grafana/provisioning/alerting/
+    dest: "{{ monitoring_dir }}/grafana/provisioning/alerting/"
     mode: '0644'
   notify: Restart grafana
 
