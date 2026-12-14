@@ -66,8 +66,6 @@
     - prometheus/rules
     - alertmanager
     - loki
-    # Loki 로그 기반 알림 규칙. auth_enabled: false라 테넌트 폴더 이름이 fake다
-    - loki/rules/fake
     - grafana/provisioning/datasources
     - openstack-exporter
     - ai-analyzer
@@ -150,14 +148,6 @@
   ansible.builtin.template:
     src: loki-config.yml.j2
     dest: "{{ monitoring_dir }}/loki/loki-config.yml"
-    mode: '0644'
-  notify: Restart loki
-
-# 규칙 파일은 {{ $labels }} 같은 템플릿 문법을 쓰므로 Jinja 렌더링 없이 복사. ruler는 시작할 때와 주기적으로 다시 읽는다
-- name: Copy Loki alert rules
-  ansible.builtin.copy:
-    src: loki-rules/
-    dest: "{{ monitoring_dir }}/loki/rules/fake/"
     mode: '0644'
   notify: Restart loki
 
