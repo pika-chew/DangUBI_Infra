@@ -10,32 +10,51 @@
 #
 # 두 알람은 data-pipeline 토픽으로 게시해 알림 Lambda가 Slack data-pipeline 채널로 보낸다(slack_notifier.tf).
 
-# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 제목·심각도·값 표시. alarms.tf의 13개 알람 것도 여기서 합친다.
+# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 값(필드 설명은 alarms.tf 위 주석). alarms.tf의 13개 알람 것도 여기서 합친다.
 locals {
-  data_pipeline_alarm_meta = merge({
-    (aws_cloudwatch_metric_alarm.iot_input_stopped.alarm_name) = {
+  loss_alarm_slack = {
+    iot_input_stopped = {
+      service       = "IoT Core"
       title         = "IoT 수신 끊김"
       severity      = "critical"
-      value_label   = "최근 10분 수신"
+      summary       = "IoT Core 수신이 10분 동안 ${var.iot_input_min_per_10min}건 미만입니다"
+      action        = "시뮬레이터 실행 상태와 IoT 연결 확인"
+      target        = var.iot_rule_name
+      log_group     = null
+      value_label   = "최근 10분"
       unit          = "건"
+      value_scale   = 1
       send_resolved = true
     }
-    (aws_cloudwatch_metric_alarm.iot_to_lambda_loss.alarm_name) = {
+    iot_to_lambda_loss = {
+      service       = "IoT Core"
       title         = "IoT → Lambda 유실 감지"
       severity      = "warning"
-      value_label   = "최근 1시간 유실률"
+      summary       = "1시간 동안 Lambda 호출이 IoT 수신보다 적습니다"
+      action        = "IoT 규칙 오류 로그와 Lambda 이벤트 대기·폐기 알람 확인"
+      target        = "${var.iot_rule_name} → ${var.processing_function_name}"
+      log_group     = null
+      value_label   = "최근 1시간"
       unit          = "%"
+      value_scale   = 1
       send_resolved = true
     }
+  }
+
+  data_pipeline_alarm_meta = merge(
+    {
+      (aws_cloudwatch_metric_alarm.iot_input_stopped.alarm_name)  = local.loss_alarm_slack.iot_input_stopped
+      (aws_cloudwatch_metric_alarm.iot_to_lambda_loss.alarm_name) = local.loss_alarm_slack.iot_to_lambda_loss
     },
-  { for key, alarm in local.alarms : aws_cloudwatch_metric_alarm.pipeline[key].alarm_name => alarm.slack })
+    { for key, alarm in local.alarms : aws_cloudwatch_metric_alarm.pipeline[key].alarm_name => alarm.slack }
+  )
 }
 
 # 시뮬레이터 → IoT Core 수신 끊김. 메시지가 없으면 지표 데이터도 생기지 않으므로 데이터 없음도 끊김으로 본다.
 # 2026-12-07~14 10분 합계 최소값은 314건(1분 중앙값 8,900건)이었다.
 resource "aws_cloudwatch_metric_alarm" "iot_input_stopped" {
   alarm_name          = "${var.name_prefix}-iot-input-stopped"
-  alarm_description   = "IoT Core 수신이 10분 동안 ${var.iot_input_min_per_10min}건 미만입니다. 시뮬레이터와 IoT 연결을 확인하세요."
+  alarm_description   = "${local.loss_alarm_slack.iot_input_stopped.summary}. ${local.loss_alarm_slack.iot_input_stopped.action}."
   namespace           = "AWS/IoT"
   metric_name         = "TopicMatch"
   dimensions          = { RuleName = var.iot_rule_name }
@@ -56,7 +75,7 @@ resource "aws_cloudwatch_metric_alarm" "iot_input_stopped" {
 # 수신이 적은 시간에는 몇 건 차이로 비율이 크게 흔들리므로 1,000건 미만이면 0으로 둔다(평소 시간당 최소 약 6,000건).
 resource "aws_cloudwatch_metric_alarm" "iot_to_lambda_loss" {
   alarm_name          = "${var.name_prefix}-iot-to-lambda-loss"
-  alarm_description   = "1시간 동안 처리 Lambda 호출이 IoT 수신보다 ${var.iot_to_lambda_loss_percent}% 이상 적습니다. IoT 규칙 오류 로그와 Lambda 비동기 호출을 확인하세요."
+  alarm_description   = "${local.loss_alarm_slack.iot_to_lambda_loss.summary}. ${local.loss_alarm_slack.iot_to_lambda_loss.action}."
   evaluation_periods  = 1
   datapoints_to_alarm = 1
   threshold           = var.iot_to_lambda_loss_percent
