@@ -94,15 +94,16 @@ groups:
           env: private
           cluster: k8s
         # data-pipeline 채널 양식(slack.tmpl.j2의 dangubi.dp.*)이 읽는 값:
-        #   title 제목 / summary 본문(Slack mrkdwn, 줄마다 "- ") / note 인용 한 줄
+        #   service 맨 위 줄 / title 부제목(data_date 라벨이 있으면 뒤에 "(날짜 데이터)") / target 메타 줄의 대상
+        #   summary 내용(부제목 옆) / value 현재값 / action 조치. Slack이 5줄 넘게 접지 않도록 짧게 쓴다
         #   링크는 하나: dashboard_url(Grafana 경로) > log_query(Loki) > sql_query(PostgreSQL Explore) 순으로 있는 것
-        #   데이터 날짜는 data_date 라벨이 있으면 제목 뒤에 붙는다
         annotations:
+          service: microtrip-check
           title: microtrip 유실 감지
-          summary: |-
-            - *유실 {{ printf "%.0f" $values.A.Value }}건* / 검사 {{ $labels.checked }}건 ({{ $labels.gap_pct }}%)
-            - 최대 공백 {{ $labels.max_gap_s }}초 · {{ $labels.finished_kst }} 검사 완료
-          note: 늦게 도착한 microtrip이면 다음 날 재검사에서 해결될 수 있습니다
+          target: daily-pipeline
+          summary: 4초 이상 빈 구간이 있는 trip이 있습니다
+          value: '유실 {{ printf "%.0f" $values.A.Value }}건 / 검사 {{ $labels.checked }}건 ({{ $labels.gap_pct }}%) · 최대 공백 {{ $labels.max_gap_s }}초'
+          action: 늦게 도착한 경우 다음 날 재검사에서 해결됨. 유실 trip 보기에서 확인
           # 유실 trip 한 줄마다 빈 구간의 수집 시각(collected_at, KST)을 gap_collected_at에 모아 보여 준다.
           # 빈 구간 계산은 검사 스펙 3장과 같다: (시작-2초) → 범위 안 collected_at → 종료를 이어 4초 이상 벌어진 곳.
           # $__timeFilter는 링크의 시간 범위(최근 24시간)로 바뀐다. 한 줄로 접혀 링크에 들어간다

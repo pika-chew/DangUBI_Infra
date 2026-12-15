@@ -3,11 +3,11 @@
 발생 메시지
   ⚠️ SQS                                  ← 서비스명 (첨부 제목)
   ──────────────
-  *SQS 적체 (수집 워커 지연)*              ← 부제목
-  • *내용* : SQS에 5분 넘게 대기하는 메시지가 있습니다
+  *SQS 적체 (수집 워커 지연)* : SQS에 5분 넘게 대기하는 메시지가 있습니다   ← 부제목 + 내용
   • *현재값* : 412초 (기준 300초 초과)          ← 건수형은 "최근 1분 3건 (기준 0건 초과)"
   • *조치* : 프라이빗 수집 워커 Pod 상태·로그 확인
   12-15 10:00 KST · `WARNING` · `ubi-dev-ingestion` · 알람 보기
+Slack은 첨부 본문이 5줄을 넘으면 "자세히 표시"로 접으므로 본문을 5줄로 맞춘다(내용을 부제목 옆에 둔 이유).
 해결 메시지(send_resolved = true인 상태형 알람만)
   ✅ SQS / 구분선 / *부제목* · 해결 / 메타 줄
 
@@ -129,7 +129,8 @@ def build_message(alarm):
     current = _number(float(match.group(1)) / scale, unit) if match else "데이터 없음"
 
     summary = meta.get("summary") or alarm.get("AlarmDescription") or alarm["AlarmName"]
-    lines = [DIVIDER, f"*{title}*", f"• *내용* : {summary}"]
+    # 본문이 5줄을 넘으면 Slack이 접으므로 내용은 부제목 옆에 굵지 않게 둔다.
+    lines = [DIVIDER, f"*{title}* : {summary}"]
     # value_label은 건수형의 집계 기간("최근 1분")이다. 상태형은 비워 값만 보인다.
     value = f"{meta.get('value_label', '')} {current}".strip()
     if "Threshold" in trigger:
