@@ -80,6 +80,16 @@ run "bootstrap_event_ecr" {
     )
     error_message = "ECR bootstrap must leave the FIFO queue available without creating Lambda functions or enabling integrations."
   }
+  # 처리하지 못한 사용자 이벤트는 5번 받은 뒤 FIFO DLQ로 옮긴다(DangUBI_Sync 메시지 계약).
+  assert {
+    condition = (
+      one(aws_sqs_queue.user_events_dlq[*].name) == "user-events-dlq.fifo" &&
+      one(aws_sqs_queue.user_events_dlq[*].fifo_queue) &&
+      jsondecode(one(aws_sqs_queue.user_events[*].redrive_policy)).maxReceiveCount == 5 &&
+      jsondecode(one(aws_sqs_queue.user_events[*].redrive_policy)).deadLetterTargetArn == one(aws_sqs_queue.user_events_dlq[*].arn)
+    )
+    error_message = "user-events.fifo must redrive to the FIFO DLQ after 5 receives."
+  }
 }
 
 run "connect_event_lambdas" {

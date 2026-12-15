@@ -180,3 +180,75 @@ run "data_pipeline_notifier_wiring" {
     error_message = "알림 전달 실패 알람은 기존 알람 토픽으로 게시해야 합니다."
   }
 }
+
+run "sync_alarms_publish_to_data_pipeline_topic" {
+  command = plan
+
+  module {
+    source = "./modules/monitoring"
+  }
+
+  variables {
+    sync = {
+      cloudwatch_namespace   = "DangUBI/Sync"
+      user_events_queue_name = "user-events.fifo"
+      user_events_dlq_name   = "user-events-dlq.fifo"
+    }
+  }
+
+  override_resource {
+    target          = aws_sns_topic.data_pipeline_alarms
+    override_during = plan
+    values = {
+      arn = "arn:aws:sns:ap-northeast-2:123456789012:ubi-dev-data-pipeline-alarms"
+    }
+  }
+
+  assert {
+    condition = length(aws_cloudwatch_metric_alarm.sync) == 5 && alltrue([
+      for alarm in aws_cloudwatch_metric_alarm.sync :
+      alarm.alarm_actions == toset([aws_sns_topic.data_pipeline_alarms.arn]) && alarm.ok_actions == toset([aws_sns_topic.data_pipeline_alarms.arn])
+    ])
+    error_message = "Sync 알람 5개는 data-pipeline 토픽으로만 게시해야 합니다."
+  }
+
+  # 파드·노드·DB·네트워크 중 하나라도 멈추면 heartbeat가 오지 않으므로 데이터 없음을 장애로 본다.
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.sync["sync_heartbeat_missing"].namespace == "DangUBI/Sync" &&
+      aws_cloudwatch_metric_alarm.sync["sync_heartbeat_missing"].treat_missing_data == "breaching" &&
+      aws_cloudwatch_metric_alarm.sync["sync_heartbeat_missing"].comparison_operator == "LessThanThreshold" &&
+      aws_cloudwatch_metric_alarm.sync["sync_heartbeat_missing"].evaluation_periods == 5
+    )
+    error_message = "Sync heartbeat 알람은 5분 동안 데이터가 없으면 울려야 합니다."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.sync["user_events_dlq_not_empty"].dimensions.QueueName == "user-events-dlq.fifo" &&
+      aws_cloudwatch_metric_alarm.sync["user_events_queue_old"].dimensions.QueueName == "user-events.fifo"
+    )
+    error_message = "사용자 이벤트 큐 알람은 user-events 큐와 DLQ를 봐야 합니다."
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in aws_cloudwatch_metric_alarm.sync :
+      contains(keys(jsondecode(one([for f in data.archive_file.slack_notifier.source : f.content if f.filename == "alarm_meta.json"]))), alarm.alarm_name)
+    ])
+    error_message = "Sync 알람도 Slack 메시지 설정이 있어야 합니다."
+  }
+}
+
+run "sync_alarms_off_without_queue" {
+  command = plan
+
+  module {
+    source = "./modules/monitoring"
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.sync) == 0
+    error_message = "sync가 null이면 Sync 알람을 만들지 않아야 합니다."
+  }
+}

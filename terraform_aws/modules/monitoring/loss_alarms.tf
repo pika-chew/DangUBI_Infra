@@ -10,7 +10,7 @@
 #
 # 두 알람은 data-pipeline 토픽으로 게시해 알림 Lambda가 Slack data-pipeline 채널로 보낸다(slack_notifier.tf).
 
-# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 값(필드 설명은 alarms.tf 위 주석). alarms.tf의 13개 알람 것도 여기서 합친다.
+# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 값(필드 설명은 alarms.tf 위 주석). alarms.tf의 13개 알람과 sync_alarms.tf의 Sync 알람 것도 여기서 합친다.
 locals {
   loss_alarm_slack = {
     iot_input_stopped = {
@@ -46,7 +46,8 @@ locals {
       (aws_cloudwatch_metric_alarm.iot_input_stopped.alarm_name)  = local.loss_alarm_slack.iot_input_stopped
       (aws_cloudwatch_metric_alarm.iot_to_lambda_loss.alarm_name) = local.loss_alarm_slack.iot_to_lambda_loss
     },
-    { for key, alarm in local.alarms : aws_cloudwatch_metric_alarm.pipeline[key].alarm_name => alarm.slack }
+    { for key, alarm in local.alarms : aws_cloudwatch_metric_alarm.pipeline[key].alarm_name => alarm.slack },
+    { for key, alarm in local.sync_alarms : aws_cloudwatch_metric_alarm.sync[key].alarm_name => alarm.slack }
   )
 }
 

@@ -96,6 +96,16 @@ variable "iot_to_lambda_loss_percent" {
   }
 }
 
+variable "sync" {
+  description = "Sync 알람 대상. heartbeat 네임스페이스(DangUBI_Sync의 SYNC_CLOUDWATCH_NAMESPACE)와 사용자 이벤트 큐·DLQ 이름. null이면 Sync 알람을 만들지 않는다"
+  type = object({
+    cloudwatch_namespace   = string
+    user_events_queue_name = string
+    user_events_dlq_name   = string
+  })
+  default = null
+}
+
 variable "customer_query_metrics" {
   description = "고객 조회 지표에 사용할 Cognito, HTTP API, Lambda, DynamoDB 식별자"
   type = object({
