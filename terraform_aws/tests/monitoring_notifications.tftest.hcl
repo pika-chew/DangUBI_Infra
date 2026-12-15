@@ -223,6 +223,15 @@ run "sync_alarms_publish_to_data_pipeline_topic" {
     error_message = "Sync heartbeat 알람은 5분 동안 데이터가 없으면 울려야 합니다."
   }
 
+  # outbox 지표는 Sync가 보내므로, Sync가 멈춰 데이터가 없을 때 울리던 알람이 해결로 바뀌면 안 된다.
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.sync["sync_outbox_failed"].treat_missing_data == "ignore" &&
+      aws_cloudwatch_metric_alarm.sync["sync_outbox_delayed"].treat_missing_data == "ignore"
+    )
+    error_message = "outbox 알람은 데이터가 없을 때 상태를 유지(ignore)해야 합니다."
+  }
+
   assert {
     condition = (
       aws_cloudwatch_metric_alarm.sync["user_events_dlq_not_empty"].dimensions.QueueName == "user-events-dlq.fifo" &&

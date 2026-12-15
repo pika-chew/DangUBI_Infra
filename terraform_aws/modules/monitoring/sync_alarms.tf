@@ -3,7 +3,8 @@
 #
 # Sync는 1분마다 DangUBI/Sync 네임스페이스(차원 없음)로 Heartbeat=1과 outbox 지표를 보낸다(DangUBI_Sync internal/stats/heartbeat.go).
 # DB에 닿지 못해 지표가 오래되면 아예 보내지 않으므로, Heartbeat 데이터 없음 = 파드·노드·DB·네트워크 중 하나가 멈춤이다.
-# outbox 지표는 Heartbeat와 같이 오므로, 데이터 없음은 Heartbeat 알람에 맡기고 여기서는 정상으로 본다.
+# outbox 지표는 Heartbeat와 같이 오므로, 데이터 없음은 Heartbeat 알람에 맡기고 여기서는 판단하지 않는다(ignore).
+# 정상으로 보면(notBreaching) 울리던 outbox 알람이 Sync가 죽는 순간 "해결"로 바뀌고, 복구 뒤 다시 울린다.
 locals {
   sync_alarms = var.sync == null ? {} : {
     sync_heartbeat_missing = {
@@ -37,7 +38,7 @@ locals {
       evaluations        = 1
       threshold          = 0
       comparison         = "GreaterThanThreshold"
-      treat_missing_data = "notBreaching"
+      treat_missing_data = "ignore"
       slack = {
         service       = "Sync"
         title         = "outbox 발행 실패"
@@ -60,7 +61,7 @@ locals {
       evaluations        = 1
       threshold          = 900 # 15분. 일시 오류 재시도(10초부터 두 배, 최대 10분)가 몇 번 겹쳐도 넘지 않는 값
       comparison         = "GreaterThanThreshold"
-      treat_missing_data = "notBreaching"
+      treat_missing_data = "ignore"
       slack = {
         service       = "Sync"
         title         = "outbox 발행 지연"
