@@ -1,0 +1,47 @@
+---
+- name: Configure Argo CD refresh
+  hosts: kubernetes_control_plane[0]
+  become: true
+  any_errors_fatal: true
+  vars:
+    argocd_kubectl:
+      - kubectl
+      - --kubeconfig
+      - /etc/kubernetes/admin.conf
+      - -n
+      - argocd
+    argocd_refresh_settings:
+      timeout.reconciliation: "60s"
+      timeout.reconciliation.jitter: "0s"
+    argocd_refresh_workloads:
+      - statefulset/argocd-application-controller
+      - deployment/argocd-repo-server
+    # 파드 템플릿에 설정값을 기록하면 중간에 실패해도 재실행 시 남은 롤아웃을 완료할 수 있습니다.
+    argocd_refresh_annotations:
+      dangubi.io/argocd-refresh: "{{ argocd_refresh_settings | to_json(sort_keys=true) }}"
+
+  tasks:
+    - name: Update Argo CD refresh settings in the existing ConfigMap
+      ansible.builtin.command:
+        argv: "{{ argocd_kubectl + ['patch', 'configmap/argocd-cm', '--type=merge', '--patch', {'data': argocd_refresh_settings} | to_json] }}"
+      register: argocd_refresh_configmap
+      changed_when: "'(no change)' not in argocd_refresh_configmap.stdout"
+
+    - name: Roll out Argo CD workloads for the refresh settings
+      vars:
+        argocd_refresh_template_patch:
+          spec:
+            template:
+              metadata:
+                annotations: "{{ argocd_refresh_annotations }}"
+      ansible.builtin.command:
+        argv: "{{ argocd_kubectl + ['patch', item, '--type=merge', '--patch', argocd_refresh_template_patch | to_json] }}"
+      loop: "{{ argocd_refresh_workloads }}"
+      register: argocd_refresh_rollout
+      changed_when: "'(no change)' not in argocd_refresh_rollout.stdout"
+
+    - name: Wait for Argo CD workloads to finish rolling out
+      ansible.builtin.command:
+        argv: "{{ argocd_kubectl + ['rollout', 'status', item, '--timeout=' ~ kubernetes_addon_timeout ~ 's'] }}"
+      loop: "{{ argocd_refresh_workloads }}"
+      changed_when: false
