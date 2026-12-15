@@ -8,6 +8,16 @@ output "user_events_queue_arn" {
   value       = one(aws_sqs_queue.user_events[*].arn)
 }
 
+output "user_events_queue_name" {
+  description = "사용자 이벤트 FIFO 큐 이름(CloudWatch 지표 차원)"
+  value       = one(aws_sqs_queue.user_events[*].name)
+}
+
+output "user_events_dlq_name" {
+  description = "사용자 이벤트 DLQ 이름(CloudWatch 지표 차원)"
+  value       = one(aws_sqs_queue.user_events_dlq[*].name)
+}
+
 output "event_ecr_repository_url" {
   description = "Event Lambda 이미지용 ECR 저장소 URL"
   value       = one(aws_ecr_repository.event[*].repository_url)

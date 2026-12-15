@@ -123,6 +123,13 @@ module "monitoring" {
   firehose_log_group_name              = module.delivery.firehose_log_group_name
   firehose_freshness_threshold_seconds = max(300, var.firehose_buffering_interval_seconds * 2)
 
+  # 사용자 이벤트 큐는 서울 개발 계정에만 있으므로 그때만 Sync 알람을 만든다.
+  sync = module.event.user_events_queue_name == null ? null : {
+    cloudwatch_namespace   = "DangUBI/Sync"
+    user_events_queue_name = module.event.user_events_queue_name
+    user_events_dlq_name   = module.event.user_events_dlq_name
+  }
+
   customer_query_metrics = {
     user_pool_id  = module.query.customer_user_pool_id
     app_client_id = module.query.customer_app_client_id
