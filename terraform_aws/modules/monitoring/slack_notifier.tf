@@ -20,10 +20,20 @@ resource "aws_sns_topic" "data_pipeline_alarms" {
   name = "${var.name_prefix}-data-pipeline-alarms"
 }
 
+# 알람별 메시지 설정(alarm_meta.json)은 Lambda 환경 변수 한도(4KB)를 넘으므로 코드와 같이 zip에 넣는다.
 data "archive_file" "slack_notifier" {
   type        = "zip"
-  source_file = "${path.module}/slack_notifier/index.py"
   output_path = "${path.module}/build/slack-notifier.zip"
+
+  source {
+    filename = "index.py"
+    content  = file("${path.module}/slack_notifier/index.py")
+  }
+
+  source {
+    filename = "alarm_meta.json"
+    content  = jsonencode(local.data_pipeline_alarm_meta)
+  }
 }
 
 resource "aws_cloudwatch_log_group" "slack_notifier" {
@@ -83,8 +93,6 @@ resource "aws_lambda_function" "slack_notifier" {
   environment {
     variables = {
       WEBHOOK_PARAMETER = local.data_pipeline_webhook_parameter
-      # 알람 이름 → Slack 제목·심각도·값 표시. 없는 알람은 알람 이름과 warning으로 보낸다.
-      ALARM_META = jsonencode(local.data_pipeline_alarm_meta)
     }
   }
 

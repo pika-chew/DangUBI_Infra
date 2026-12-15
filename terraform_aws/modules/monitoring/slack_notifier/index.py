@@ -1,8 +1,17 @@
 """CloudWatch 알람(SNS) → data-pipeline Slack 채널.
 
-프라이빗 Alertmanager의 data-pipeline 알림(slack.tmpl.j2의 dangubi.dp.*)과 같은 모양으로 보낸다.
-  발생: ⚠️ 제목 / - 설명 / - 현재값 (기준) / - HH:MM 발생 / 링크 1개
-  해결: ✅ 제목 · 해결 / - HH:MM 해결 / 링크 1개 (send_resolved = false인 1분 건수 알람은 보내지 않음)
+발생 메시지
+  ⚠️ SQS                                  ← 서비스명 (첨부 제목)
+  ──────────────
+  *SQS 적체 (수집 워커 지연)*              ← 부제목
+  • *내용* : SQS에 5분 넘게 대기하는 메시지가 있습니다
+  • *현재값* : 412초 (기준 300초 초과)          ← 건수형은 "최근 1분 3건 (기준 0건 초과)"
+  • *조치* : 프라이빗 수집 워커 Pod 상태·로그 확인
+  12-15 10:00 KST · `WARNING` · `ubi-dev-ingestion` · 알람 보기
+해결 메시지(send_resolved = true인 상태형 알람만)
+  ✅ SQS / 구분선 / *부제목* · 해결 / 메타 줄
+
+알람별 문구는 Terraform이 만든 alarm_meta.json(같은 zip)에서 읽는다.
 판단은 CloudWatch가 하고 이 함수는 메시지만 만들므로, 프라이빗 장애와 상관없이 알림이 온다.
 """
 
@@ -16,18 +25,21 @@ from datetime import datetime, timedelta, timezone
 import boto3
 
 KST = timezone(timedelta(hours=9))
+DIVIDER = "─" * 14
 EMOJI = {"critical": "🚨", "warning": "⚠️"}
 COLOR = {"critical": "danger", "warning": "warning"}
-OPERATOR = {
-    "GreaterThanThreshold": ">",
-    "GreaterThanOrEqualToThreshold": "≥",
-    "LessThanThreshold": "<",
-    "LessThanOrEqualToThreshold": "≤",
+COMPARISON = {
+    "GreaterThanThreshold": "초과",
+    "GreaterThanOrEqualToThreshold": "이상",
+    "LessThanThreshold": "미만",
+    "LessThanOrEqualToThreshold": "이하",
 }
 # "1 datapoint [12.0 (14/12/26 05:00:00)] was less than ..." 에서 12.0
 REASON_VALUE = re.compile(r"\[(-?[\d.]+(?:E-?\d+)?) \(")
+LOGS_QUERY = "fields @timestamp, @message\n| sort @timestamp desc\n| limit 100"
 
-ALARM_META = json.loads(os.environ.get("ALARM_META", "{}"))
+with open(os.path.join(os.path.dirname(__file__), "alarm_meta.json"), encoding="utf-8") as f:
+    ALARM_META = json.load(f)
 _webhook_url = None
 
 
@@ -51,10 +63,35 @@ def _number(value, unit):
     return f"{value:,.0f}{unit}"
 
 
-def _console_url(alarm):
-    region = alarm["AlarmArn"].split(":")[3]
-    name = urllib.parse.quote(alarm["AlarmName"], safe="")
-    return f"https://{region}.console.aws.amazon.com/cloudwatch/home?region={region}#alarmsV2:alarm/{name}"
+def _console(region):
+    return f"https://{region}.console.aws.amazon.com/cloudwatch/home?region={region}"
+
+
+def _alarm_url(region, name):
+    return f"{_console(region)}#alarmsV2:alarm/{urllib.parse.quote(name, safe='')}"
+
+
+def _console_escape(text):
+    # 콘솔 Logs Insights URL은 영숫자와 -_. 외의 문자를 *XX(16진수)로 쓴다.
+    return "".join(c if c.isalnum() or c in "-_." else f"*{ord(c):02x}" for c in text)
+
+
+def _logs_url(region, log_group):
+    # 최근 30분 로그를 최신순으로 보는 Logs Insights 쿼리
+    detail = (
+        "~(end~0~start~-1800~timeType~'RELATIVE~unit~'seconds"
+        f"~editorString~'{_console_escape(LOGS_QUERY)}~source~(~'{_console_escape(log_group)}))"
+    )
+    return f"{_console(region)}#logsV2:logs-insights$3FqueryDetail$3D{detail}"
+
+
+def _meta_line(meta, changed, link):
+    severity = meta.get("severity", "warning").upper()
+    parts = [f"{changed:%m-%d %H:%M} KST", f"`{severity}`"]
+    if meta.get("target"):
+        parts.append(f"`{meta['target']}`")
+    parts.append(link)
+    return " · ".join(parts)
 
 
 def build_message(alarm):
@@ -70,40 +107,43 @@ def build_message(alarm):
     # 1분 건수 알람은 다음 1분에 바로 OK가 되므로 해결 메시지를 보내지 않는다(Alertmanager type: event와 같음).
     if state == "OK" and not meta.get("send_resolved", True):
         return None
+
+    region = alarm["AlarmArn"].split(":")[3]
+    service = meta.get("service", "AWS")
     title = meta.get("title", alarm["AlarmName"])
     severity = meta.get("severity", "warning")
-    unit = meta.get("unit", "")
-    scale = meta.get("value_scale", 1)  # 밀리초 지표를 초로 보여줄 때 1000
     changed = _kst(alarm["StateChangeTime"])
-    link = f"<{_console_url(alarm)}|CloudWatch 알람 보기>"
+    if meta.get("log_group"):
+        link = f"<{_logs_url(region, meta['log_group'])}|로그 보기>"
+    else:
+        link = f"<{_alarm_url(region, alarm['AlarmName'])}|알람 보기>"
 
     if state == "OK":
-        return {
-            "attachments": [{
-                "color": "good",
-                "title": f"✅ {title} · 해결",
-                "text": f"- {changed:%H:%M} 해결\n{link}",
-                "mrkdwn_in": ["text"],
-            }]
-        }
+        lines = [DIVIDER, f"*{title}* · 해결", _meta_line(meta, changed, link)]
+        return _payload("good", f"✅ {service}", lines)
 
+    unit = meta.get("unit", "")
+    scale = meta.get("value_scale", 1)  # 밀리초 지표를 초로 보여줄 때 1000
     trigger = alarm.get("Trigger", {})
     match = REASON_VALUE.search(alarm.get("NewStateReason", ""))
-    current = f"*{_number(float(match.group(1)) / scale, unit)}*" if match else "*데이터 없음*"
-    lines = [f"- {alarm.get('AlarmDescription') or alarm['AlarmName']}"]
+    current = _number(float(match.group(1)) / scale, unit) if match else "데이터 없음"
+
+    summary = meta.get("summary") or alarm.get("AlarmDescription") or alarm["AlarmName"]
+    lines = [DIVIDER, f"*{title}*", f"• *내용* : {summary}"]
+    # value_label은 건수형의 집계 기간("최근 1분")이다. 상태형은 비워 값만 보인다.
+    value = f"{meta.get('value_label', '')} {current}".strip()
     if "Threshold" in trigger:
-        operator = OPERATOR.get(trigger.get("ComparisonOperator"), "")
-        label = meta.get("value_label", "현재 값")
-        lines.append(f"- {label} {current} (기준 {operator} {_number(float(trigger['Threshold']) / scale, unit)})")
-    lines.append(f"- {changed:%H:%M} 발생")
-    return {
-        "attachments": [{
-            "color": COLOR.get(severity, "warning"),
-            "title": f"{EMOJI.get(severity, '📢')} {title}",
-            "text": "\n".join(lines) + f"\n{link}",
-            "mrkdwn_in": ["text"],
-        }]
-    }
+        comparison = COMPARISON.get(trigger.get("ComparisonOperator"), "")
+        value += f" (기준 {_number(float(trigger['Threshold']) / scale, unit)} {comparison})"
+    lines.append(f"• *현재값* : {value}")
+    if meta.get("action"):
+        lines.append(f"• *조치* : {meta['action']}")
+    lines.append(_meta_line(meta, changed, link))
+    return _payload(COLOR.get(severity, "warning"), f"{EMOJI.get(severity, '📢')} {service}", lines)
+
+
+def _payload(color, title, lines):
+    return {"attachments": [{"color": color, "title": title, "text": "\n".join(lines), "mrkdwn_in": ["text"]}]}
 
 
 def _post(payload):
