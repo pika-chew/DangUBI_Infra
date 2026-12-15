@@ -96,6 +96,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
   - `base.yml`: Watchdog, TargetDown
   - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
+  - `sync.yml`: 연결 후보 차량 소진, 가입 이벤트 유실 의심(Cognito에만 있는 사용자). data-pipeline 채널
   - `vault.yml`: Vault sealed 또는 응답 없음, audit 기록 실패, 스냅샷 백업 26시간 이상 실패·메트릭 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
 - Grafana 데이터소스(Prometheus, Alertmanager): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
