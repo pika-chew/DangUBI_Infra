@@ -2,7 +2,7 @@
 
 프라이빗 Alertmanager의 data-pipeline 알림(slack.tmpl.j2의 dangubi.dp.*)과 같은 모양으로 보낸다.
   발생: ⚠️ 제목 / - 설명 / - 현재값 (기준) / - HH:MM 발생 / 링크 1개
-  해결: ✅ 제목 · 해결 / - HH:MM ~ HH:MM / 링크 1개
+  해결: ✅ 제목 · 해결 / - HH:MM 해결 / 링크 1개 (send_resolved = false인 1분 건수 알람은 보내지 않음)
 판단은 CloudWatch가 하고 이 함수는 메시지만 만들므로, 프라이빗 장애와 상관없이 알림이 온다.
 """
 
@@ -67,9 +67,13 @@ def build_message(alarm):
         return None
 
     meta = ALARM_META.get(alarm["AlarmName"], {})
+    # 1분 건수 알람은 다음 1분에 바로 OK가 되므로 해결 메시지를 보내지 않는다(Alertmanager type: event와 같음).
+    if state == "OK" and not meta.get("send_resolved", True):
+        return None
     title = meta.get("title", alarm["AlarmName"])
     severity = meta.get("severity", "warning")
     unit = meta.get("unit", "")
+    scale = meta.get("value_scale", 1)  # 밀리초 지표를 초로 보여줄 때 1000
     changed = _kst(alarm["StateChangeTime"])
     link = f"<{_console_url(alarm)}|CloudWatch 알람 보기>"
 
@@ -85,12 +89,12 @@ def build_message(alarm):
 
     trigger = alarm.get("Trigger", {})
     match = REASON_VALUE.search(alarm.get("NewStateReason", ""))
-    current = f"*{_number(float(match.group(1)), unit)}*" if match else "*데이터 없음*"
+    current = f"*{_number(float(match.group(1)) / scale, unit)}*" if match else "*데이터 없음*"
     lines = [f"- {alarm.get('AlarmDescription') or alarm['AlarmName']}"]
     if "Threshold" in trigger:
         operator = OPERATOR.get(trigger.get("ComparisonOperator"), "")
         label = meta.get("value_label", "현재 값")
-        lines.append(f"- {label} {current} (기준 {operator} {_number(float(trigger['Threshold']), unit)})")
+        lines.append(f"- {label} {current} (기준 {operator} {_number(float(trigger['Threshold']) / scale, unit)})")
     lines.append(f"- {changed:%H:%M} 발생")
     return {
         "attachments": [{

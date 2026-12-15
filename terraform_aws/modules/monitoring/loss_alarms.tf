@@ -10,22 +10,25 @@
 #
 # 두 알람은 data-pipeline 토픽으로 게시해 알림 Lambda가 Slack data-pipeline 채널로 보낸다(slack_notifier.tf).
 
-# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 제목·심각도·값 표시.
+# 알림 Lambda가 Slack 메시지를 만들 때 쓰는 제목·심각도·값 표시. alarms.tf의 13개 알람 것도 여기서 합친다.
 locals {
-  data_pipeline_alarm_meta = {
+  data_pipeline_alarm_meta = merge({
     (aws_cloudwatch_metric_alarm.iot_input_stopped.alarm_name) = {
-      title       = "IoT 수신 끊김"
-      severity    = "critical"
-      value_label = "최근 10분 수신"
-      unit        = "건"
+      title         = "IoT 수신 끊김"
+      severity      = "critical"
+      value_label   = "최근 10분 수신"
+      unit          = "건"
+      send_resolved = true
     }
     (aws_cloudwatch_metric_alarm.iot_to_lambda_loss.alarm_name) = {
-      title       = "IoT → Lambda 유실 감지"
-      severity    = "warning"
-      value_label = "최근 1시간 유실률"
-      unit        = "%"
+      title         = "IoT → Lambda 유실 감지"
+      severity      = "warning"
+      value_label   = "최근 1시간 유실률"
+      unit          = "%"
+      send_resolved = true
     }
-  }
+    },
+  { for key, alarm in local.alarms : aws_cloudwatch_metric_alarm.pipeline[key].alarm_name => alarm.slack })
 }
 
 # 시뮬레이터 → IoT Core 수신 끊김. 메시지가 없으면 지표 데이터도 생기지 않으므로 데이터 없음도 끊김으로 본다.

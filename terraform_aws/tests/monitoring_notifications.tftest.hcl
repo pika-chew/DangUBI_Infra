@@ -36,19 +36,27 @@ variables {
   log_retention_days                   = 14
 }
 
-run "alarms_publish_to_topic" {
+run "pipeline_alarms_publish_to_data_pipeline_topic" {
   command = plan
 
   module {
     source = "./modules/monitoring"
   }
 
+  override_resource {
+    target          = aws_sns_topic.data_pipeline_alarms
+    override_during = plan
+    values = {
+      arn = "arn:aws:sns:ap-northeast-2:123456789012:ubi-dev-data-pipeline-alarms"
+    }
+  }
+
   assert {
     condition = alltrue([
       for alarm in aws_cloudwatch_metric_alarm.pipeline :
-      contains(alarm.alarm_actions, aws_sns_topic.alarms.arn) && contains(alarm.ok_actions, aws_sns_topic.alarms.arn)
+      alarm.alarm_actions == toset([aws_sns_topic.data_pipeline_alarms.arn]) && alarm.ok_actions == toset([aws_sns_topic.data_pipeline_alarms.arn])
     ])
-    error_message = "모든 알람은 알람·복구 시 알람 SNS 토픽으로 게시해야 합니다."
+    error_message = "파이프라인 알람 13개는 알람·복구 시 data-pipeline 토픽으로만 게시해야 합니다."
   }
 }
 
@@ -137,10 +145,19 @@ run "data_pipeline_notifier_wiring" {
 
   assert {
     condition = alltrue([
-      for alarm in [aws_cloudwatch_metric_alarm.iot_input_stopped, aws_cloudwatch_metric_alarm.iot_to_lambda_loss] :
+      for alarm in concat(values(aws_cloudwatch_metric_alarm.pipeline), [aws_cloudwatch_metric_alarm.iot_input_stopped, aws_cloudwatch_metric_alarm.iot_to_lambda_loss]) :
       contains(keys(jsondecode(aws_lambda_function.slack_notifier.environment[0].variables.ALARM_META)), alarm.alarm_name)
     ])
     error_message = "data-pipeline 알람마다 Slack 제목·심각도 정보가 있어야 합니다."
+  }
+
+  # Lambda 환경 변수는 합쳐서 4KB를 넘을 수 없다(UTF-8 바이트 기준, 한글은 3바이트). 여유를 두고 3,500바이트로 본다.
+  assert {
+    condition = sum([
+      for name, value in aws_lambda_function.slack_notifier.environment[0].variables :
+      length(name) + length(value) + 2 * length(regexall("[^\\x00-\\x7F]", value))
+    ]) < 3500
+    error_message = "알림 Lambda 환경 변수가 4KB 한도에 가깝습니다. ALARM_META를 줄이세요."
   }
 
   assert {
