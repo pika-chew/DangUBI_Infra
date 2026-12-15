@@ -23,6 +23,11 @@ variable "queue_age_threshold_seconds" {
   description = "수집 큐 메시지 나이의 경보 임계값"
 }
 
+variable "log_retention_days" {
+  type        = number
+  description = "알림 Lambda 로그 보관 기간(일)"
+}
+
 variable "alarm_action_arns" {
   type        = list(string)
   description = "모듈이 만드는 알람 토픽 외에 추가로 알림을 보낼 SNS 토픽 등의 ARN"
@@ -66,6 +71,28 @@ variable "firehose_freshness_threshold_seconds" {
   validation {
     condition     = var.firehose_freshness_threshold_seconds > 0 && floor(var.firehose_freshness_threshold_seconds) == var.firehose_freshness_threshold_seconds
     error_message = "Firehose 지연 경보 임계값은 양의 정수(초)여야 합니다."
+  }
+}
+
+variable "iot_input_min_per_10min" {
+  description = "IoT Core 수신 끊김 경보 기준. 10분 수신이 이보다 적으면 울린다 (2026-12-07~14 10분 최소 314건)"
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.iot_input_min_per_10min > 0
+    error_message = "수신 끊김 기준은 0보다 커야 합니다."
+  }
+}
+
+variable "iot_to_lambda_loss_percent" {
+  description = "IoT → 처리 Lambda 유실 경보 기준(%). 1시간 동안 Lambda 호출이 IoT 수신보다 이 비율 이상 적으면 울린다 (평소 ±0.09%)"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.iot_to_lambda_loss_percent > 0 && var.iot_to_lambda_loss_percent < 100
+    error_message = "유실 경보 기준은 0보다 크고 100보다 작은 비율이어야 합니다."
   }
 }
 
