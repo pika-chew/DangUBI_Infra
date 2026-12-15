@@ -626,6 +626,21 @@ ssh -L 8443:127.0.0.1:8443 ubuntu@10.20.0.111
 참고: [Argo CD 시작하기](https://argo-cd.readthedocs.io/en/stable/getting_started/),
 [테스트된 Kubernetes 버전](https://argo-cd.readthedocs.io/en/stable/operator-manual/tested-kubernetes-versions/).
 
+### Argo CD 자동 refresh 설정
+
+Argo CD가 설치된 클러스터에서 `ansible/` 디렉터리를 기준으로 실행합니다. 설정값은
+`playbooks/kubernetes/argocd-refresh.yml`의 `argocd_refresh_settings`에 있습니다.
+기본 설정은 `timeout.reconciliation: "60s"`, `timeout.reconciliation.jitter: "0s"`입니다.
+
+```bash
+ansible-playbook playbooks/kubernetes/argocd-refresh.yml --ask-vault-pass
+```
+
+첫 번째 컨트롤 플레인에서 기존 `argocd-cm`의 두 키를 갱신하고,
+application-controller와 repo-server의 롤아웃이 끝날 때까지 기다립니다.
+처음 적용하거나 파드 템플릿에 기록된 설정값이 바뀌면 두 워크로드가 파드를 교체합니다.
+동일한 설정으로 다시 실행하면 파드 템플릿 변경을 건너뜁니다.
+
 ### OpenStack CCM과 Query Service
 
 CCM(Cloud Controller Manager)은 Kubernetes와 클라우드 API를 연결하는 구성 요소입니다.
