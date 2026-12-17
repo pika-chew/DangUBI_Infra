@@ -54,6 +54,8 @@ groups:
         for: 2m
         labels:
           severity: critical
+          # Critical이 뜨면 inhibit 규칙이 NodeDiskAlmostFull을 억제한다. 가장 급한 순간에도 AI 분석을 받도록 함께 보낸다
+          ai_analyze: "true"
         annotations:
           summary: "{{ $labels.instance }}의 {{ $labels.mountpoint }} 남은 공간 {{ $value | printf \"%.1f\" }}%"
 
