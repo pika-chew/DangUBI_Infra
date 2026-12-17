@@ -1,5 +1,5 @@
 locals {
-  ci_function_name = "${var.name_prefix}-preprocess-ci"
+  ci_function_name = "${var.name_prefix}-preprocess-smoke"
 }
 
 resource "aws_cloudwatch_log_group" "preprocess_ci" {

@@ -24,7 +24,7 @@ mock_provider "time" {}
 override_resource {
   target = aws_cloudwatch_log_group.preprocess_ci
   values = {
-    arn = "arn:aws:logs:ap-northeast-2:123456789012:log-group:/aws/lambda/ubi-dev-preprocess-ci"
+    arn = "arn:aws:logs:ap-northeast-2:123456789012:log-group:/aws/lambda/ubi-dev-preprocess-smoke"
   }
 }
 
@@ -89,7 +89,7 @@ run "bootstrap_and_isolate_ci" {
   assert {
     condition = toset(jsondecode(aws_ecr_repository_policy.preprocess.policy).Statement[0].Condition.ArnLike["aws:SourceArn"]) == toset([
       "arn:aws:lambda:ap-northeast-2:123456789012:function:ubi-dev-preprocess",
-      "arn:aws:lambda:ap-northeast-2:123456789012:function:ubi-dev-preprocess-ci"
+      "arn:aws:lambda:ap-northeast-2:123456789012:function:ubi-dev-preprocess-smoke"
     ])
     error_message = "ECR image retrieval must allow exactly the service and CI functions."
   }
