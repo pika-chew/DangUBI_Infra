@@ -190,6 +190,25 @@ ansible-playbook playbooks/ha-textfile.yml --ask-become-pass
 ansible-playbook playbooks/alloy.yml --limit openstack_control --ask-become-pass
 ```
 
+### 블록 I/O 지연 (ebpf_exporter)
+
+PG(CNPG) 인스턴스가 올라간 호스트(`openstack_pg_hosts`: os-ctl1, os-cmp1, os-cmp2)에서 [ebpf_exporter](https://github.com/cloudflare/ebpf_exporter)가 블록 장치 요청의 발행부터 완료까지 걸린 시간을 eBPF로 재서 히스토그램으로 내보냅니다. 같은 호스트의 Alloy가 `127.0.0.1:9435`를 수집합니다(`job="ebpf"`).
+
+| 메트릭 | 내용 |
+|---|---|
+| `ebpf_exporter_bio_latency_seconds{device, operation}` | 장치(sdX = iSCSI, loopN = 이미지 파일, nvme0n1 = 실제 디스크)별·동작(read/write/flush 등)별 지연 히스토그램 |
+
+- 릴리스 묶음(`ebpf_exporter_with_examples`)에 들어 있는 컴파일된 biolatency 예제를 그대로 씁니다. 커널 BTF(`/sys/kernel/btf/vmlinux`)가 필요합니다.
+- dm(thin·linear)은 요청 단위로 처리하지 않는 장치라 이 히스토그램에 나오지 않을 수 있습니다.
+
+```bash
+# 1) ebpf_exporter 배포 (먼저). 첫 설치는 --check로 미리 볼 수 없음 (내려받지 않으면 압축 풀기 단계가 실패)
+ansible-playbook playbooks/ebpf-exporter.yml --limit os-cmp1 --ask-become-pass
+ansible-playbook playbooks/ebpf-exporter.yml --ask-become-pass
+# 2) Alloy 설정에 ebpf 수집 추가
+ansible-playbook playbooks/alloy.yml --limit openstack_pg_hosts --ask-become-pass
+```
+
 ---
 <br>
 

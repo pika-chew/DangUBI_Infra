@@ -1,0 +1,9 @@
+---
+# PG 인스턴스가 올라간 OpenStack 호스트에 ebpf_exporter(블록 I/O 지연)를 배포. 물리 노드라 --ask-become-pass 필요
+# 배포 후 alloy.yml로 Alloy 설정에 ebpf 수집(alloy_scrape_jobs)을 반영한다
+- name: Deploy ebpf_exporter
+  hosts: openstack_pg_hosts
+  become: true
+
+  roles:
+    - ebpf_exporter

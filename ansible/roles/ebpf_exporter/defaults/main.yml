@@ -1,0 +1,18 @@
+---
+# cloudflare/ebpf_exporter 릴리스. 예제(biolatency 등)가 컴파일된 채로 들어 있는 묶음을 쓴다
+ebpf_exporter_version: "2.5.1"
+ebpf_exporter_url: "https://github.com/cloudflare/ebpf_exporter/releases/download/v{{ ebpf_exporter_version }}/ebpf_exporter_with_examples.x86_64.tar.gz"
+# 릴리스의 sha256sums.txt 값. 버전을 바꾸면 같이 바꾼다
+ebpf_exporter_checksum: "sha256:b8748fed477a3cc36e3b7465c5b8aa55d8e10d087ea4f7d6490b2a3759f9aad2"
+
+# 압축을 풀면 ebpf_exporter-v<버전>/ 폴더가 생긴다
+ebpf_exporter_install_dir: /opt
+ebpf_exporter_home: "{{ ebpf_exporter_install_dir }}/ebpf_exporter-v{{ ebpf_exporter_version }}"
+
+# 같은 호스트의 Alloy만 수집하므로 루프백에만 연다 (inventory alloy_scrape_jobs의 ebpf)
+ebpf_exporter_listen_address: "127.0.0.1:9435"
+
+# 불러올 예제 이름 (examples/<이름>.yaml + <이름>.bpf.o)
+# biolatency: 블록 장치 요청 발행~완료 시간 히스토그램 (ebpf_exporter_bio_latency_seconds)
+ebpf_exporter_configs:
+  - biolatency

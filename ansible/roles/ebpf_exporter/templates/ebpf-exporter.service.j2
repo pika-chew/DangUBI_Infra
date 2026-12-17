@@ -1,0 +1,18 @@
+# Ansible ebpf_exporter 롤이 관리하는 파일. 직접 수정하지 말 것
+[Unit]
+Description=ebpf_exporter (block I/O latency)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# BPF 프로그램을 커널에 올리려면 root 권한이 필요하다
+User=root
+ExecStart={{ ebpf_exporter_home }}/ebpf_exporter \
+  --config.dir={{ ebpf_exporter_home }}/examples \
+  --config.names={{ ebpf_exporter_configs | join(',') }} \
+  --web.listen-address={{ ebpf_exporter_listen_address }}
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target

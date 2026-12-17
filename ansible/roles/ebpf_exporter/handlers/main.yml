@@ -1,0 +1,6 @@
+---
+- name: Restart ebpf-exporter
+  ansible.builtin.systemd:
+    name: ebpf-exporter
+    state: restarted
+    daemon_reload: true
