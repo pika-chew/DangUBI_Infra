@@ -6,10 +6,6 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.70"
     }
-    awscc = {
-      source  = "hashicorp/awscc"
-      version = "~> 1.108"
-    }
     archive = {
       source  = "hashicorp/archive"
       version = "~> 2.7"
