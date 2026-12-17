@@ -52,10 +52,11 @@ resource "aws_amplify_branch" "customer_web" {
 
   # 앱이 먼저 기본 도메인을 생성한 뒤 Cognito·API 설정을 브랜치에 전달합니다.
   environment_variables = {
-    VITE_COGNITO_REGION    = var.aws_region
-    VITE_COGNITO_CLIENT_ID = module.query.customer_app_client_id
-    VITE_COGNITO_DOMAIN    = module.query.customer_auth_url
-    VITE_COGNITO_SCOPES    = join(" ", concat(["openid", module.query.customer_score_read_scope], module.event.vehicle_registration_scopes))
-    VITE_CUSTOMER_API_URL  = module.query.customer_query_api_url
+    VITE_COGNITO_REGION       = var.aws_region
+    VITE_COGNITO_USER_POOL_ID = module.query.customer_user_pool_id
+    VITE_COGNITO_CLIENT_ID    = module.query.customer_app_client_id
+    VITE_COGNITO_DOMAIN       = module.query.customer_auth_url
+    VITE_COGNITO_SCOPES       = join(" ", concat(["openid", module.query.customer_score_read_scope], module.event.vehicle_registration_scopes))
+    VITE_CUSTOMER_API_URL     = module.query.customer_query_api_url
   }
 }
