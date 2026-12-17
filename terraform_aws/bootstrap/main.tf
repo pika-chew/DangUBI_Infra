@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "state" {
+  #checkov:skip=CKV2_AWS_61:상태 복구에 필요한 이전 버전이 자동 만료되지 않도록 수명주기 규칙을 제거했습니다.
   bucket        = "ubi-tfstate-${var.aws_account_id}-${var.aws_region}"
   force_destroy = false
 
