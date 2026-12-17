@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "raw" {
+  #checkov:skip=CKV2_AWS_61:원본 데이터와 이전 버전의 자동 만료를 방지하기 위해 수명주기 규칙을 제거했습니다.
   bucket = "${var.name_prefix}-raw-${var.aws_account_id}-${var.aws_region}"
 
   # 원본 데이터가 있는 버킷을 destroy로 자동 비우지 않습니다.
@@ -50,29 +51,4 @@ resource "aws_s3_bucket_policy" "raw_https_only" {
       }
     }]
   })
-}
-
-resource "aws_s3_bucket_lifecycle_configuration" "raw" {
-  bucket = aws_s3_bucket.raw.id
-
-  rule {
-    id     = "expire-data"
-    status = "Enabled"
-
-    filter {}
-
-    expiration {
-      days = 30
-    }
-
-    noncurrent_version_expiration {
-      noncurrent_days = 30
-    }
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
-    }
-  }
-
-  depends_on = [aws_s3_bucket_versioning.raw]
 }

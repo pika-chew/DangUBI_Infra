@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "state" {
+  #checkov:skip=CKV2_AWS_61:상태 복구에 필요한 이전 버전이 자동 만료되지 않도록 수명주기 규칙을 제거했습니다.
   bucket        = "ubi-tfstate-${var.aws_account_id}-${var.aws_region}"
   force_destroy = false
 
@@ -60,26 +61,4 @@ resource "aws_s3_bucket_policy" "state_https_only" {
       }
     }]
   })
-}
-
-# 현재 state와 잠금 객체를 보존하고 이전 버전만 정리합니다.
-resource "aws_s3_bucket_lifecycle_configuration" "state" {
-  bucket = aws_s3_bucket.state.id
-
-  rule {
-    id     = "expire-previous-state-versions"
-    status = "Enabled"
-
-    filter {}
-
-    noncurrent_version_expiration {
-      noncurrent_days = 30
-    }
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
-    }
-  }
-
-  depends_on = [aws_s3_bucket_versioning.state]
 }

@@ -17,6 +17,13 @@ resource "aws_lambda_function" "preprocess" {
   timeout       = 30
   memory_size   = 128
 
+  logging_config {
+    log_format            = "JSON"
+    application_log_level = "INFO"
+    system_log_level      = "WARN"
+    log_group             = aws_cloudwatch_log_group.preprocess.name
+  }
+
   lifecycle {
     precondition {
       condition     = var.image_uri != null

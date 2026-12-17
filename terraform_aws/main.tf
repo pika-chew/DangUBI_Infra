@@ -33,8 +33,7 @@ module "archive" {
   aws_region     = var.aws_region
 
   providers = {
-    aws   = aws
-    awscc = awscc
+    aws = aws
   }
 }
 
