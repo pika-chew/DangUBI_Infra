@@ -38,6 +38,10 @@
     mode: '0644'
   notify: Restart ebpf-exporter
 
+# 서비스 파일이 바뀌었으면 여기서 바로 재시작한다. 첫 설치 때 시작 직후 한 번 더 재시작되는 것을 막는다
+- name: Apply service changes
+  ansible.builtin.meta: flush_handlers
+
 - name: Ensure ebpf-exporter is enabled and running
   ansible.builtin.systemd:
     name: ebpf-exporter

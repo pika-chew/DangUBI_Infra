@@ -7,6 +7,9 @@ Wants=network-online.target
 [Service]
 # BPF 프로그램을 커널에 올리려면 root 권한이 필요하다
 User=root
+# 트레이스 내보내기를 끈다. 기본값은 localhost:4318(OTLP)로 보내려다 실패 로그를 남기고,
+# 종료할 때 그 실패 때문에 exit 1이 된다. biolatency는 지표만 쓴다
+Environment=OTEL_TRACES_EXPORTER=none
 ExecStart={{ ebpf_exporter_home }}/ebpf_exporter \
   --config.dir={{ ebpf_exporter_home }}/examples \
   --config.names={{ ebpf_exporter_configs | join(',') }} \
