@@ -6,11 +6,12 @@
 #   node_disk_*       : K8s 워커 노드의 node exporter
 #
 # 12/17 재현에서 울렸을 순서 (purge 16:37 시작, 아래 식을 당시 데이터에 대입해 확인)
-#   16:52~54 PostgresLoopFlushSlow, PostgresStandbyDiskSaturated, PostgresReplayLagHigh(PG-3)
+#   16:51    PostgresReplayLagHigh(PG-3)
+#   16:52~54 PostgresLoopFlushSlow, PostgresStandbyDiskSaturated
 #   17:03    PostgresWalReceiverDown(PG-3)       ← 실제 끊김 17:00:01
-#   17:08    PostgresWalVolumeHigh(PG-1)
+#   17:06    PostgresWalVolumeHigh(PG-1)
+#   17:12    PostgresReplicationSlotRetained(PG-3 슬롯)
 #   17:13    PostgresSyncNoStandby               ← PG-1까지 끊겨 primary 커밋이 SyncRep에서 멈춤
-#   17:14    PostgresReplicationSlotRetained(PG-3 슬롯)
 #
 # 대상 표시(slack.tmpl.j2의 dangubi.target)가 standby Pod를 가리키도록 Pod 이름을 pod 라벨로 복사한다.
 # 모두 AI 분석으로 보낸다(ai_analyze). 채널은 기본 slack 경로를 탄다.
@@ -26,7 +27,7 @@ groups:
             max by (namespace, application_name) (cnpg_pg_stat_replication_replay_diff_bytes{job="cnpg"}),
             "pod", "$1", "application_name", "(.*)"
           ) > 1e9
-        for: 5m
+        for: 3m
         labels:
           severity: warning
           ai_analyze: "true"
@@ -92,7 +93,7 @@ groups:
       # max_slot_wal_keep_size(8GB)를 넘으면 슬롯이 무효가 되어 standby를 처음부터 다시 복제해야 하므로, 절반에서 알린다.
       - alert: PostgresReplicationSlotRetained
         expr: cnpg_pg_replication_slots_pg_wal_lsn_diff{job="cnpg"} > 4e9
-        for: 5m
+        for: 3m
         labels:
           severity: warning
           ai_analyze: "true"
@@ -108,7 +109,7 @@ groups:
               / ignoring (value) cnpg_collector_pg_wal{job="cnpg", value="volume_size"} > 50,
             "pod", "$1", "instance", "(.*)"
           )
-        for: 5m
+        for: 3m
         labels:
           severity: warning
           ai_analyze: "true"
