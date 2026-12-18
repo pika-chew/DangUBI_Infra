@@ -200,15 +200,22 @@ run "connect_customer_pool_and_client" {
   }
 
   assert {
-    condition = (
-      length(aws_apigatewayv2_route.customer_score_query) == 6 &&
-      alltrue([
-        for route in aws_apigatewayv2_route.customer_score_query :
-        route.authorization_type == "JWT" &&
-        route.authorizer_id == aws_apigatewayv2_authorizer.customer_query.id &&
-        toset(route.authorization_scopes) == toset(["customer-scores/read", "aws.cognito.signin.user.admin"])
-      ])
-    )
+    condition = sort([for route in aws_apigatewayv2_route.customer_score_query : route.route_key]) == tolist([
+      "GET /me/vehicles",
+      "GET /me/vehicles/{publicId}/events",
+      "GET /me/vehicles/{publicId}/score",
+      "GET /me/vehicles/{publicId}/score-reports",
+    ])
+    error_message = "The customer query API must expose exactly the vehicle list, latest score, score history, and event list routes."
+  }
+
+  assert {
+    condition = alltrue([
+      for route in aws_apigatewayv2_route.customer_score_query :
+      route.authorization_type == "JWT" &&
+      route.authorizer_id == aws_apigatewayv2_authorizer.customer_query.id &&
+      toset(route.authorization_scopes) == toset(["customer-scores/read", "aws.cognito.signin.user.admin"])
+    ])
     error_message = "All customer query routes must accept the read scope or the direct sign-in scope through the customer JWT authorizer."
   }
 }

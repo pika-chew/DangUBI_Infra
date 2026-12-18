@@ -1,11 +1,9 @@
 locals {
   customer_query_routes = {
-    ListVehicles          = "GET /me/vehicles"
-    GetVehicleScore       = "GET /me/vehicles/{publicId}/score"
-    ListScoreReports      = "GET /me/vehicles/{publicId}/score-reports"
-    ListVehicleEvents     = "GET /me/vehicles/{publicId}/events"
-    GetVehicleEvent       = "GET /me/vehicles/{publicId}/events/{eventId}"
-    GetVehicleLinkRequest = "GET /me/vehicle-link-requests/{requestId}"
+    ListVehicles      = "GET /me/vehicles"
+    GetVehicleScore   = "GET /me/vehicles/{publicId}/score"
+    ListScoreReports  = "GET /me/vehicles/{publicId}/score-reports"
+    ListVehicleEvents = "GET /me/vehicles/{publicId}/events"
   }
 }
 
