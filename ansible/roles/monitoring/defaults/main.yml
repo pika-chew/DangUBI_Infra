@@ -61,6 +61,12 @@ grafana_external_url: "http://{{ ansible_host }}:{{ grafana_port }}"
 grafana_postgres_datasource_uid: cg64ex4w7yznkb
 
 grafana_admin_user: admin
+# Ansible이 계정을 만들 때 호출하는 주소 (모니터링 VM 안에서 호출)
+grafana_api_url: "http://localhost:{{ grafana_port }}"
+# 팀원 계정 목록. 비밀번호는 grafana_user_passwords(Vault)에서 login으로 찾는다
+#   - { login: lee, role: Editor }   role: Admin, Editor, Viewer
+grafana_users: []
+grafana_user_passwords: {}
 # grafana_admin_password는 inventory/group_vars/monitoring에서 Vault 값으로 지정
 
 # ===== AI 알람 분석 에이전트 (DangUBI_AIOps) =====

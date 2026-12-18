@@ -1,0 +1,79 @@
+---
+# Grafana 팀원 계정. 계정은 Grafana 내부 DB에 저장돼 모니터링 VM마다 따로 있으므로, 모든 VM에 API로 똑같이 만든다.
+# - 비밀번호는 계정을 처음 만들 때만 쓴다. 이미 있는 계정의 비밀번호는 바꾸지 않는다 (화면에서 바꾼 비밀번호를 덮어쓰지 않도록)
+# - 역할(org role)은 실행할 때마다 grafana_users에 맞춘다
+# - admin 계정으로 API를 호출한다. 화면에서 admin 비밀번호를 바꿨다면 vault_grafana_admin_password도 같이 바꿔야 한다
+
+- name: Verify Grafana user passwords are set
+  ansible.builtin.assert:
+    that:
+      - grafana_user_passwords[item.login] is defined
+      - grafana_user_passwords[item.login] | string | length > 0
+    fail_msg: "{{ item.login }}의 비밀번호가 없습니다. vault.yml의 vault_grafana_user_passwords에 추가하세요."
+  loop: "{{ grafana_users }}"
+  loop_control:
+    label: "{{ item.login }}"
+  no_log: true
+
+- name: Wait for Grafana API
+  ansible.builtin.uri:
+    url: "{{ grafana_api_url }}/api/health"
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 30
+  delay: 5
+
+- name: Get Grafana org users
+  ansible.builtin.uri:
+    url: "{{ grafana_api_url }}/api/org/users"
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+  register: grafana_org_users_before
+
+- name: Create Grafana users
+  ansible.builtin.uri:
+    url: "{{ grafana_api_url }}/api/admin/users"
+    method: POST
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      name: "{{ item.login }}"
+      login: "{{ item.login }}"
+      password: "{{ grafana_user_passwords[item.login] | string }}"
+      OrgId: 1
+  loop: "{{ grafana_users }}"
+  loop_control:
+    label: "{{ item.login }}"
+  when: item.login not in (grafana_org_users_before.json | map(attribute='login') | list)
+  changed_when: true
+  no_log: true
+
+# 새 계정은 기본 역할(Viewer)로 만들어지므로 다시 조회해서 역할을 맞춘다
+- name: Get Grafana org users after creation
+  ansible.builtin.uri:
+    url: "{{ grafana_api_url }}/api/org/users"
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+  register: grafana_org_users
+
+- name: Set Grafana user roles
+  ansible.builtin.uri:
+    url: "{{ grafana_api_url }}/api/org/users/{{ current.userId }}"
+    method: PATCH
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      role: "{{ item.role }}"
+  vars:
+    current: "{{ grafana_org_users.json | selectattr('login', 'equalto', item.login) | first }}"
+  loop: "{{ grafana_users }}"
+  loop_control:
+    label: "{{ item.login }} → {{ item.role }}"
+  when: current.role != item.role
+  changed_when: true

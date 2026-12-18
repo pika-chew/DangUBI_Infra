@@ -3,6 +3,14 @@
 grafana_admin_password: "{{ vault_grafana_admin_password }}"
 # Grafana PostgreSQL 데이터소스 계정(grafana_ro) 비밀번호. 원본은 HashiCorp Vault ubi/postgresql/grafana-ro의 password
 grafana_postgres_ro_password: "{{ vault_grafana_postgres_ro_password }}"
+# Grafana 팀원 계정. 모든 모니터링 VM에 API로 똑같이 만든다 (roles/monitoring/tasks/grafana_users.yml)
+# 비밀번호는 vault.yml의 vault_grafana_user_passwords에 login: 비밀번호 형태로 둔다
+grafana_users:
+  - { login: hong, role: Admin }
+  - { login: lee, role: Editor }
+  - { login: park, role: Editor }
+  - { login: go, role: Editor }
+grafana_user_passwords: "{{ vault_grafana_user_passwords }}"
 alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url }}"
 # data-pipeline 채널 웹훅. 규칙에 domain: data-pipeline이 붙은 알람만 이 채널로 간다
 alertmanager_data_pipeline_slack_webhook_url: "{{ vault_alertmanager_data_pipeline_slack_webhook_url }}"

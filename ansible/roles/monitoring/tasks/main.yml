@@ -80,6 +80,7 @@
     - loki
     - grafana/provisioning/datasources
     - grafana/provisioning/alerting
+    - grafana/provisioning/dashboards/json
     - openstack-exporter
     - ai-analyzer
     - holmes
@@ -171,6 +172,15 @@
     mode: '0644'
   notify: Restart grafana
 
+# 대시보드 프로바이더 설정과 대시보드 JSON (Git으로만 관리. 파일을 지워도 VM에는 남으므로 지울 때는 VM에서도 지운다)
+- name: Copy Grafana dashboard provisioning
+  ansible.builtin.copy:
+    src: grafana/provisioning/dashboards/
+    dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/"
+    mode: '0644'
+    directory_mode: '0755'
+  notify: Restart grafana
+
 # 알림 규칙·contact point. 알림 템플릿({{ }})을 쓰므로 Jinja 렌더링 없이 복사
 - name: Copy Grafana alerting provisioning
   ansible.builtin.copy:
@@ -259,3 +269,8 @@
     project_src: "{{ monitoring_dir }}"
     pull: missing
     state: present
+
+# 팀원 계정 (Grafana가 떠 있어야 하므로 스택을 띄운 뒤)
+- name: Manage Grafana users
+  ansible.builtin.include_tasks: grafana_users.yml
+  when: grafana_users | length > 0
