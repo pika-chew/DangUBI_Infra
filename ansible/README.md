@@ -129,8 +129,8 @@ ansible-playbook playbooks/alloy.yml --limit jenkins,vault
 `alloy.yml`: Grafana 공식 APT 저장소로 Alloy를 설치하고 systemd 서비스로 실행
 
 - 수집: 호스트 메트릭(`prometheus.exporter.unix`), Alloy 자신의 상태(`prometheus.exporter.self`)
-- 전송: `alloy_remote_write_url`로 remote write, 모든 메트릭에 `env`·`cluster` 라벨 추가
-- 그룹별 설정(`alloy_cluster`, `alloy_remote_write_url`): `inventory/group_vars/<그룹>/vars.yml`
+- 전송: `alloy_remote_write_urls`(목록)의 모든 주소로 remote write(모니터링 VM 두 대에 같이 전송), 모든 메트릭에 `env`·`cluster` 라벨 추가
+- 그룹별 설정(`alloy_cluster`, `alloy_remote_write_urls`): `inventory/group_vars/<그룹>/vars.yml`
 - 설정 파일: `/etc/alloy/config.alloy` (배포 전 `alloy fmt`로 문법 검사)
 - 외부 exporter 수집: 호스트별 `alloy_scrape_jobs`(`inventory/hosts.yml`)에 지정한 주소를 scrape. `instance` 라벨은 호스트명
   - OpenStack 노드는 Kolla-Ansible이 띄운 exporter를 수집 (아래 표)
@@ -141,7 +141,7 @@ ansible-playbook playbooks/alloy.yml --limit jenkins,vault
 - 단독 VM의 서비스 메트릭: vault-vm은 Vault `/v1/sys/metrics`, jenkins-vm은 Prometheus 플러그인 `/prometheus/` (`alloy_scrape_jobs`)
   - Jenkins 플러그인은 누적 값(카운터) 이름 끝에 `_total`을 붙임. 예: `default_jenkins_builds_success_build_count_total`, `default_jenkins_builds_total_build_count_total`
   - Vault audit 로그는 Alloy가 `detected_level`을 직접 붙임 (`error` 값이 없으면 info, 있으면 warn). JSON의 `error` 필드 이름 때문에 Loki가 error로 잘못 분류하는 것을 막기 위함
-- 로그: `alloy_loki_url`을 지정한 그룹만 수집. 라벨 `env`·`cluster`·`node`
+- 로그: `alloy_loki_urls`(목록)를 지정한 그룹만 수집, 목록의 모든 주소로 전송. 라벨 `env`·`cluster`·`node`
   - Kolla 로그 파일: `alloy_kolla_log_services`. 라벨 `service`·`component`
   - journald: systemd 서비스는 `alloy_journal_units`(라벨 `unit`), 컨테이너는 `alloy_journal_containers`(라벨 `container`)
   - 그 밖의 로그 파일: `alloy_file_logs` (경로 + 라벨). vault-vm의 audit 로그
