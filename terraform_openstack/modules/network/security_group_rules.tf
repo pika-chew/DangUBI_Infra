@@ -55,6 +55,11 @@ locals {
         port             = 5432
         remote_ip_prefix = "172.16.20.20/32"
       }
+      "ingress-5432-observability-2" = {
+        protocol         = "tcp"
+        port             = 5432
+        remote_ip_prefix = "172.16.20.21/32"
+      }
       "ingress-9100-observability" = {
         protocol         = "tcp"
         port             = 9100
@@ -167,6 +172,35 @@ locals {
         protocol         = "tcp"
         port             = 9093
         remote_ip_prefix = "10.20.0.0/24"
+      }
+      "ingress-vrrp-peers" = {
+        protocol     = "112"
+        remote_group = "sg-obs"
+      }
+      "ingress-alertmanager-peers" = {
+        protocol     = "tcp"
+        port         = 9093
+        remote_group = "sg-obs"
+      }
+      "ingress-alertmanager-cluster-tcp" = {
+        protocol     = "tcp"
+        port         = 9094
+        remote_group = "sg-obs"
+      }
+      "ingress-alertmanager-cluster-udp" = {
+        protocol     = "udp"
+        port         = 9094
+        remote_group = "sg-obs"
+      }
+      "ingress-grafana-alerting-tcp" = {
+        protocol     = "tcp"
+        port         = 9095
+        remote_group = "sg-obs"
+      }
+      "ingress-grafana-alerting-udp" = {
+        protocol     = "udp"
+        port         = 9095
+        remote_group = "sg-obs"
       }
     }
     "sg-ssh" = {

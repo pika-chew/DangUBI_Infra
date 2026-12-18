@@ -2,9 +2,10 @@ locals {
   # 키는 Horizon의 포트 이름입니다. VM 이름과 포트 이름은 다를 수 있습니다.
   ops_ports = {
     "observability-port" = {
-      fixed_ip       = "172.16.20.20"
-      mac_address    = "fa:16:3e:1c:88:a4"
-      security_group = "sg-obs"
+      fixed_ip          = "172.16.20.20"
+      mac_address       = "fa:16:3e:1c:88:a4"
+      security_group    = "sg-obs"
+      allowed_addresses = [local.vip_ports["observability-vip"].fixed_ip]
     }
     "jenkins-port" = {
       fixed_ip       = "172.16.20.10"
@@ -17,9 +18,10 @@ locals {
       security_group = "sg-vault"
     }
     "observability-2-port" = {
-      fixed_ip       = "172.16.20.21"
-      mac_address    = null
-      security_group = "sg-obs"
+      fixed_ip          = "172.16.20.21"
+      mac_address       = null
+      security_group    = "sg-obs"
+      allowed_addresses = [local.vip_ports["observability-vip"].fixed_ip]
     }
     "vault-2-port" = {
       fixed_ip       = "172.16.20.31"
@@ -55,6 +57,13 @@ resource "openstack_networking_port_v2" "ops_ports" {
   fixed_ip {
     subnet_id  = openstack_networking_subnet_v2.subnets["ops-subnet"].id
     ip_address = each.value.fixed_ip
+  }
+
+  dynamic "allowed_address_pairs" {
+    for_each = try(each.value.allowed_addresses, [])
+    content {
+      ip_address = allowed_address_pairs.value
+    }
   }
 
   lifecycle {
