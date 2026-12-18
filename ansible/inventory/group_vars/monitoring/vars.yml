@@ -32,9 +32,12 @@ ai_holmes_api_key: "{{ vault_ai_holmes_api_key }}"
 ai_litellm_master_key: "{{ vault_ai_litellm_master_key }}"
 
 # 자기 감시 Alloy: 같은 VM이므로 Nginx를 거치지 않고 Prometheus로 직접 전송
+# 상대 VM으로도 보내야 한쪽이 죽었을 때 다른 쪽이 알 수 있다. sg-obs끼리 9090, 3100이 열린 뒤(4단계) 추가
 alloy_cluster: observability-vm
-alloy_remote_write_url: http://localhost:9090/api/v1/write
-alloy_loki_url: http://localhost:3100/loki/api/v1/push
+alloy_remote_write_urls:
+  - http://localhost:9090/api/v1/write
+alloy_loki_urls:
+  - http://localhost:3100/loki/api/v1/push
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
 alloy_journal_units: [docker.service, alloy.service, ssh.service]

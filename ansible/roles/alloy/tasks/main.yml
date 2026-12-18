@@ -4,8 +4,13 @@
   ansible.builtin.assert:
     that:
       - alloy_cluster is defined
-      - alloy_remote_write_url is defined
-    fail_msg: "alloy_cluster, alloy_remote_write_url을 inventory/group_vars에 지정하세요."
+      - alloy_remote_write_urls is defined
+      - alloy_remote_write_urls | length > 0
+      - alloy_remote_write_url is not defined
+      - alloy_loki_url is not defined
+    fail_msg: >-
+      alloy_cluster, alloy_remote_write_urls(목록)를 inventory/group_vars에 지정하세요.
+      단수형 alloy_remote_write_url·alloy_loki_url은 목록형(…_urls)으로 바뀌었습니다.
 
 - name: Install Grafana repository dependencies
   ansible.builtin.apt:

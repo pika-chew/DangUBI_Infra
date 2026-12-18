@@ -1,10 +1,15 @@
 ---
 # jenkins-vm: 사설 IP 172.16.20.10 / Floating IP 10.20.0.130
 
-# Alloy: 같은 사설망이므로 모니터링 VM 사설 IP로 전송 (보안 그룹에서 172.16.20.10/32 → 9090, 3100 허용)
+# Alloy: 같은 사설망이므로 모니터링 VM 두 대(observability-vm, observability-2)의 사설 IP로 같이 전송
+# (보안 그룹 sg-obs에서 172.16.20.10/32 → 9090, 3100 허용. 두 VM이 같은 보안 그룹)
 alloy_cluster: jenkins-vm
-alloy_remote_write_url: http://172.16.20.20:9090/api/v1/write
-alloy_loki_url: http://172.16.20.20:3100/loki/api/v1/push
+alloy_remote_write_urls:
+  - http://172.16.20.20:9090/api/v1/write
+  - http://172.16.20.21:9090/api/v1/write
+alloy_loki_urls:
+  - http://172.16.20.20:3100/loki/api/v1/push
+  - http://172.16.20.21:3100/loki/api/v1/push
 
 # 컨테이너는 roles/jenkins의 docker-compose에서 logging driver를 journald로 지정
 alloy_journal_units: [docker.service, alloy.service, ssh.service]
