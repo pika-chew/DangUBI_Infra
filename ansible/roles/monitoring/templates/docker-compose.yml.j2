@@ -97,6 +97,10 @@ services:
   openstack-exporter:
     image: {{ openstack_exporter_image }}
     container_name: openstack-exporter
+{% if monitoring_vip is defined %}
+    # VIP를 가진 VM에서만 돈다. 기본 up에서는 빠지고, keepalived notify 스크립트가 켜고 끈다
+    profiles: [vip]
+{% endif %}
     restart: unless-stopped
     # clouds.yaml(0600) 소유자와 맞춘다. 이미지 기본 사용자에 맡기면 파일을 못 읽는다
     user: "65534:65534"

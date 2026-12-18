@@ -24,11 +24,20 @@
     services: [grafana]
     state: restarted
 
-- name: Restart openstack-exporter
+# 같은 이름의 handler는 하나만 실행되므로 이름을 나누고 listen으로 함께 받는다
+- name: Restart openstack-exporter without VIP
   community.docker.docker_compose_v2:
     project_src: "{{ monitoring_dir }}"
     services: [openstack-exporter]
     state: restarted
+  when: monitoring_vip is not defined
+  listen: Restart openstack-exporter
+
+# VIP가 있으면 VIP를 가진 VM에서만 재시작한다. standby에서 restart하면 꺼져 있던 exporter가 켜진다
+- name: Restart openstack-exporter on VIP holder
+  ansible.builtin.command: /usr/local/bin/monitoring-vip-notify restart
+  when: monitoring_vip is defined
+  listen: Restart openstack-exporter
 
 # env_file은 컨테이너를 만들 때만 읽힌다. restart로는 바뀐 토큰·설정이 반영되지 않아 다시 만든다
 - name: Restart ai-analyzer

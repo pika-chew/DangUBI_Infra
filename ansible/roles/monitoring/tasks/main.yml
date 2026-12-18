@@ -284,6 +284,14 @@
     pull: missing
     state: present
 
+# VIP가 있으면 openstack-exporter는 기본 up에서 빠져 이미지도 받지 않는다.
+# VIP가 넘어올 때 바로 뜨도록 미리 받아 둔다
+- name: Pull openstack-exporter image
+  ansible.builtin.command: docker pull {{ openstack_exporter_image }}
+  register: openstack_exporter_pull
+  changed_when: "'Downloaded newer image' in openstack_exporter_pull.stdout"
+  when: monitoring_openstack_exporter_enabled and monitoring_vip is defined
+
 # Grafana VIP. Grafana 상태를 보고 VIP를 옮기므로 스택을 띄운 뒤
 - name: Configure Grafana VIP
   ansible.builtin.include_tasks: keepalived.yml

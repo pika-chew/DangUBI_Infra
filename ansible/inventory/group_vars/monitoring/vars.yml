@@ -53,9 +53,10 @@ alloy_loki_urls: >-
      + monitoring_peer_ips | map('regex_replace', '^', 'http://') | map('regex_replace', '$', ':3100/loki/api/v1/push') | list }}
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
-alloy_journal_units: [docker.service, alloy.service, ssh.service]
+alloy_journal_units: [docker.service, alloy.service, ssh.service, keepalived.service]
 alloy_journal_containers: [prometheus, alertmanager, loki, grafana, openstack-exporter, ai-analyzer, holmes, litellm]
 
 # 같은 VM의 openstack-exporter. 수집할 때마다 OpenStack API를 호출해 느리므로 Kolla 기본값과 같은 간격·타임아웃
+# exporter는 VIP를 가진 VM에서만 돌아 standby VM의 수집은 실패(up=0)한다. TargetDown에서 빼고 OpenStackExporterDown으로 본다
 alloy_scrape_jobs:
   - { name: openstack, address: "localhost:9180", interval: 60s, timeout: 45s }

@@ -38,4 +38,6 @@ vrrp_instance MONITORING {
     track_script {
         check_grafana
     }
+    # 상태가 바뀔 때마다 실행: MASTER면 openstack-exporter 시작, 그 밖(BACKUP·FAULT·STOP)이면 중지
+    notify /usr/local/bin/monitoring-vip-notify
 }
