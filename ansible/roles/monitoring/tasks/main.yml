@@ -284,6 +284,11 @@
     pull: missing
     state: present
 
+# Grafana VIP. Grafana 상태를 보고 VIP를 옮기므로 스택을 띄운 뒤
+- name: Configure Grafana VIP
+  ansible.builtin.include_tasks: keepalived.yml
+  when: monitoring_vip is defined
+
 # 팀원 계정 (Grafana가 떠 있어야 하므로 스택을 띄운 뒤)
 - name: Manage Grafana users
   ansible.builtin.include_tasks: grafana_users.yml

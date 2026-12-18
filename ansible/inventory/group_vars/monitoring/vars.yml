@@ -37,6 +37,11 @@ monitoring_peer_ips: >-
   {{ groups['monitoring'] | difference([inventory_hostname])
      | map('extract', hostvars, 'monitoring_private_ip') | list }}
 
+# 팀원이 접속하는 Grafana VIP (keepalived). OpenStack 예약 포트 observability-vip에 Floating IP가 연결돼 있다
+# 두 VM 포트에 allowed_address_pairs로 이 IP가 허용돼 있고, sg-obs끼리 VRRP(112)가 열려 있다
+monitoring_vip: 172.16.20.25
+monitoring_vip_floating_ip: 10.20.0.142
+
 # 자기 감시 Alloy: 같은 VM의 Prometheus·Loki로 직접 전송하고, 상대 VM에도 보낸다.
 # 그래야 한쪽 VM이 죽었을 때 남은 VM이 AlloyMetricsMissing으로 알 수 있다 (sg-obs끼리 9090, 3100 허용)
 alloy_cluster: observability-vm

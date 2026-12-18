@@ -52,3 +52,8 @@
     services: [litellm]
     state: present
     recreate: always
+
+- name: Restart keepalived
+  ansible.builtin.systemd_service:
+    name: keepalived
+    state: restarted

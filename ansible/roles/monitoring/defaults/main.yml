@@ -65,7 +65,15 @@ monitoring_env: private
 monitoring_cluster: observability-vm
 
 # 팀원이 브라우저로 Grafana를 여는 주소. Slack 알림의 "로그 보기" 링크에 쓴다
-grafana_external_url: "http://{{ ansible_host }}:{{ grafana_port }}"
+# VIP가 있으면 VIP의 Floating IP를 쓴다. 어느 VM이 보낸 알림이든 active VM 화면으로 열린다
+grafana_external_url: "http://{{ monitoring_vip_floating_ip | default(ansible_host) }}:{{ grafana_port }}"
+
+# keepalived VIP (tasks/keepalived.yml). monitoring_vip를 지정한 경우에만 설치한다 (inventory/group_vars/monitoring)
+# 이 VM에서 VIP를 붙일 네트워크 인터페이스
+monitoring_vrrp_interface: "{{ ansible_default_ipv4.interface }}"
+# VRRP 그룹 번호. 두 VM이 같은 값을 쓴다. K8s API VIP(51)와 겹치지 않게 한다
+monitoring_vrrp_router_id: 52
+monitoring_vip_prefix: 24
 
 # PostgreSQL 데이터소스(grafana_ro)의 uid. files/grafana/provisioning/datasources/datasources.yml에 고정돼 있다.
 # 알림 규칙(files/grafana/provisioning/alerting)과 Slack 링크(slack.tmpl.j2)가 이 데이터소스를 쓴다. uid를 바꾸면 셋 다 바꾼다

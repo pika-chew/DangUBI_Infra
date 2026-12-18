@@ -1,0 +1,22 @@
+---
+# 팀원이 접속하는 VIP(Grafana)를 active VM에 붙인다. 데이터 수집·알림은 VIP와 상관없이 두 VM 모두 한다
+- name: Install keepalived
+  ansible.builtin.apt:
+    name: [keepalived, curl]
+    state: present
+
+- name: Render keepalived config
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: '0600'
+    validate: keepalived -t -f %s
+  notify: Restart keepalived
+
+- name: Ensure keepalived is enabled and running
+  ansible.builtin.systemd_service:
+    name: keepalived
+    enabled: true
+    state: started
