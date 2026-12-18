@@ -1,0 +1,4359 @@
+{
+  "description": "DangUBI PostgreSQL 통합 (적재·복제 지연·스토리지 I/O). 장치 이름은 대시보드 설정 > Variables의 pgN_* 상수에서 한 곳만 고치면 된다.",
+  "editable": true,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "icon": "dashboard",
+      "keepTime": true,
+      "title": "PostgreSQL 적재 관찰",
+      "type": "link",
+      "url": "/d/dangubi-pg-ingest"
+    },
+    {
+      "icon": "dashboard",
+      "title": "오늘 (00시~지금)",
+      "type": "link",
+      "url": "/d/dangubi-pg-storage-io?from=now%2Fd&to=now"
+    },
+    {
+      "icon": "dashboard",
+      "title": "어제 하루",
+      "type": "link",
+      "url": "/d/dangubi-pg-storage-io?from=now-1d%2Fd&to=now-1d%2Fd"
+    }
+  ],
+  "panels": [
+    {
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "content": "#### 보는 순서\n아래 숫자에서 **WAL 디스크 구간**이 크다 → **2행** 　｜　 **데이터 반영 구간**이 크다 → **3행** → 느리면 **4행**\n\n색: <span style=\"color:#5794F2\"><b>PG-1</b></span>　<span style=\"color:#FF9830\"><b>PG-2</b></span>　<span style=\"color:#73BF69\"><b>PG-3</b></span> 　｜　 새벽 적재 시간 외엔 패널이 비어 있는 게 정상",
+        "mode": "markdown"
+      },
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "id": 2,
+      "panels": [],
+      "title": "0. 한눈에 보기 (숫자는 화면 시간 범위 기준)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "PG 번호 ↔ 워커 VM ↔ 물리 호스트 대응. 아래 패널은 모두 PG 번호로만 표시한다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "blue",
+                  "index": 0,
+                  "text": "primary"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "standby"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 0,
+        "y": 4
+      },
+      "hideTimeOverride": true,
+      "id": 3,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (pg, node, host) (label_replace(label_replace(label_replace(label_replace(label_replace(cnpg_pg_replication_in_recovery{job=\"cnpg\",namespace=\"dangubi-data\"}, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\"), \"node\", \"$1\", \"node\", \"k8s-(.*)\"), \"host\", \"${pg1_host}\", \"instance\", \"dangubi-postgresql-1\"), \"host\", \"${pg2_host}\", \"instance\", \"dangubi-postgresql-2\"), \"host\", \"${pg3_host}\", \"instance\", \"dangubi-postgresql-3\"))",
+          "instant": false,
+          "legendFormat": "{{pg}} · {{node}} · {{host}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "2m",
+      "title": "역할",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 2,
+        "x": 5,
+        "y": 4
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\"}[$__range]))",
+          "instant": true,
+          "legendFormat": "재시작",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "재시작",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "daily-pipeline 로그 기준 microtrip 저장 건수와 중복 건수 (화면 범위 합계)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "적재 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 7,
+        "y": 4
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({namespace=\"dangubi\", pod=~\"daily-pipeline.*\"} |= \"ingest chunk\" | regexp \"microtrip 저장 (?P<mt>[0-9]+)건\" | unwrap mt [$__range]))",
+          "legendFormat": "microtrip",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({namespace=\"dangubi\", pod=~\"daily-pipeline.*\"} |= \"ingest chunk\" | regexp \"중복 (?P<dup>[0-9]+)건\" | unwrap dup [$__range]))",
+          "legendFormat": "중복",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "title": "적재량",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 10,
+        "y": 4
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(increase(cnpg_collector_wal_bytes{job=\"cnpg\",namespace=\"dangubi-data\"}[$__range]))",
+          "instant": true,
+          "legendFormat": "WAL",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "WAL 생성",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "복제 지연 최대 (replay) — standby별, 화면 범위 동안 가장 컸던 replay 지연 (primary 기준)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "지연 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 13,
+        "y": 4
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max by (application_name) (max_over_time(cnpg_pg_stat_replication_replay_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}[$__range])), \"pg\", \"PG-$1\", \"application_name\", \"dangubi-postgresql-(.*)\")",
+          "instant": true,
+          "legendFormat": "{{pg}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "replay 최대",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "WAL 디스크 구간 (flush − write) — WAL을 받은 뒤 디스크에 확정하기까지 걸린 시간의 최대. 크면 2행(WAL 디스크)을 본다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "지연 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 4
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max_over_time((max by (application_name) (cnpg_pg_stat_replication_flush_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}) - max by (application_name) (cnpg_pg_stat_replication_write_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}))[$__range:1m]), \"pg\", \"PG-$1\", \"application_name\", \"dangubi-postgresql-(.*)\")",
+          "instant": true,
+          "legendFormat": "{{pg}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "WAL 디스크 구간",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "데이터 반영 구간 (replay − flush) — WAL을 확정한 뒤 데이터에 반영하기까지 걸린 시간의 최대. 크면 3행(데이터 디스크)을 본다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "지연 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 4
+      },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max_over_time((max by (application_name) (cnpg_pg_stat_replication_replay_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}) - max by (application_name) (cnpg_pg_stat_replication_flush_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}))[$__range:1m]), \"pg\", \"PG-$1\", \"application_name\", \"dangubi-postgresql-(.*)\")",
+          "instant": true,
+          "legendFormat": "{{pg}}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "데이터 반영 구간",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 10,
+      "panels": [],
+      "title": "1. 적재 → WAL 생성 → 복제 지연",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "text",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "noValue": "적재 없음 (새벽 배치 외 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 10
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({namespace=\"dangubi\", pod=~\"daily-pipeline.*\"} |= \"ingest chunk\" | regexp \"microtrip 저장 (?P<mt>[0-9]+)건\" | unwrap mt [1m]))",
+          "legendFormat": "microtrip",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "적재 속도 (건/분)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "primary가 만든 WAL 양. 축을 최소 1 MB/s로 잡아 두어 평소의 작은 내부 쓰기는 바닥에 깔린다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMax": 1048576,
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "noValue": "WAL 생성 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "Bps"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 10
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(sum by (instance) (rate(cnpg_collector_wal_bytes{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "WAL 생성 속도",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "noValue": "밀린 WAL 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 10
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(max by (application_name) (cnpg_pg_stat_replication_replay_diff_bytes{job=\"cnpg\",namespace=\"dangubi-data\"}), \"pg\", \"PG-$1\", \"application_name\", \"dangubi-postgresql-(.*)\")",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "standby가 아직 반영 못 한 WAL",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "아래에서부터 쌓은 띠. 전체 높이 = replay 지연(standby가 늦은 총 시간). 파란 띠(WAL 디스크 확정)가 두꺼우면 2행, 주황 띠(데이터 반영)가 두꺼우면 3행을 본다. 회색(WAL 받음)이 두꺼우면 디스크가 아니라 네트워크·primary 쪽.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMax": 1,
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 55,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "noValue": "지연 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "WAL 받음 (write)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "text",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "WAL 디스크 확정 (flush − write)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "데이터 반영 (replay − flush)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "id": 14,
+      "maxPerRow": 2,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "repeat": "standby",
+      "repeatDirection": "h",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(cnpg_pg_stat_replication_write_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\",application_name=\"dangubi-postgresql-$standby\"})",
+          "instant": false,
+          "legendFormat": "WAL 받음 (write)",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min(max(cnpg_pg_stat_replication_flush_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\",application_name=\"dangubi-postgresql-$standby\"}) - max(cnpg_pg_stat_replication_write_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\",application_name=\"dangubi-postgresql-$standby\"}), 0)",
+          "instant": false,
+          "legendFormat": "WAL 디스크 확정 (flush − write)",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min(max(cnpg_pg_stat_replication_replay_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\",application_name=\"dangubi-postgresql-$standby\"}) - max(cnpg_pg_stat_replication_flush_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\",application_name=\"dangubi-postgresql-$standby\"}), 0)",
+          "instant": false,
+          "legendFormat": "데이터 반영 (replay − flush)",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "PG-$standby 복제 지연 — 구간별",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 15,
+      "panels": [],
+      "title": "2. flush 구간이 크면 → WAL 디스크 (standby)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "pg_stat_io walreceiver/wal. standby가 받은 WAL을 디스크에 확정할 때 기다린 평균 시간. 점선: 10ms · 50ms",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "id": 16,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(sum by (instance) (rate(cnpg_pg_stat_io_fsync_seconds{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"walreceiver\",object=\"wal\"}[$__rate_interval])) / sum by (instance) (rate(cnpg_pg_stat_io_fsyncs{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"walreceiver\",object=\"wal\"}[$__rate_interval])), \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "PG가 본 WAL fsync 1회당 시간",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "워커 VM 안의 WAL loop 장치(/mnt/data/postgresql-wal). buffered라서 디스크 대기는 flush에 나타난다. 왼쪽 패널과 같이 오르면 VM 디스크(vda → 호스트 NVMe) 쪽, 왼쪽만 오르면 PG 내부 쪽.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace((sum by (instance, device) (rate(node_disk_flush_requests_time_seconds_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\"}[$__rate_interval])) / sum by (instance, device) (rate(node_disk_flush_requests_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\"}[$__rate_interval]))) and on (instance, device) label_replace(node_filesystem_size_bytes{mountpoint=\"/mnt/data/postgresql-wal\"}, \"device\", \"$1\", \"device\", \"/dev/(.*)\"), \"pg\", \"PG-1\", \"instance\", \"${pg1_vm}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_vm}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_vm}\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "VM이 본 WAL 장치 flush 1회당 시간",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 18,
+      "panels": [],
+      "title": "3. replay 구간이 크면 → 데이터 디스크 (vdb)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "pg_stat_io startup/relation. 리플레이 중 필요한 페이지가 메모리에 없어 디스크에서 읽을 때 기다린 평균 시간.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "읽기 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 36
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(sum by (instance) (rate(cnpg_pg_stat_io_read_seconds{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"startup\",object=\"relation\"}[$__rate_interval])) / sum by (instance) (rate(cnpg_pg_stat_io_reads{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"startup\",object=\"relation\"}[$__rate_interval])), \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "replay가 데이터 읽을 때 1회당 시간",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "실선 = write, 점선 = flush. 여기서 느리면 4행에서 호스트 어느 층인지 본다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*flush"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 36
+      },
+      "id": 20,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(sum by (instance) (rate(node_disk_write_time_seconds_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\",device=\"vdb\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_writes_completed_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\",device=\"vdb\"}[$__rate_interval])), \"pg\", \"PG-1\", \"instance\", \"${pg1_vm}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_vm}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_vm}\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{pg}} write",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(sum by (instance) (rate(node_disk_flush_requests_time_seconds_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\",device=\"vdb\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_flush_requests_total{job=\"node\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\",device=\"vdb\"}[$__rate_interval])), \"pg\", \"PG-1\", \"instance\", \"${pg1_vm}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_vm}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_vm}\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{pg}} flush",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "VM이 본 데이터 디스크(vdb) 1회당 시간",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "checkpointer가 디스크 쓰기·fsync에 쓴 시간 ÷ 경과 시간. 100%에 가까우면 checkpoint가 데이터 디스크를 점유해 replay와 경쟁한다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "noValue": "checkpoint 쓰기 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-1.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-2.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^PG-3.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 36
+      },
+      "id": 21,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(sum by (instance) (rate(cnpg_pg_stat_io_write_seconds{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"checkpointer\"}[$__rate_interval]) + rate(cnpg_pg_stat_io_fsync_seconds{job=\"cnpg\",namespace=\"dangubi-data\",backend_type=\"checkpointer\"}[$__rate_interval])), \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+          "instant": false,
+          "legendFormat": "{{pg}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "checkpoint·restartpoint 디스크 사용 비율",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 22,
+      "panels": [],
+      "title": "4. 데이터 디스크가 느리면 → 호스트 어느 층? ($op, ebpf p99)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "① iSCSI 값은 그 아래 층을 모두 포함한다. 그래서 ①−② ≈ iSCSI+dm-thin 몫, ②−③ ≈ 이미지 파일+페이지 캐시 몫 (분포끼리 비교한 어림값). dm-thin은 ebpf로 잡히지 않아 호스트 diskstats 평균이다. buffered인 PG-2·3은 쓰기가 캐시에서 끝나므로 위쪽 $op를 flush로 바꿔서 본다. 몫 칸이 \"—\"이면 아래 층 p99가 더 크다는 뜻이다 (평소엔 NVMe·loop에 PG 외 I/O가 섞여 흔함). PG 적재 중일 때만 의미가 있다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "mode": "basic",
+              "type": "color-background"
+            }
+          },
+          "decimals": 1,
+          "noValue": "범위 안에 I/O 없음",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PG"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*몫.*"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "from": -1000,
+                      "result": {
+                        "color": "text",
+                        "index": 0,
+                        "text": "— (아래 층이 더 큼)"
+                      },
+                      "to": 0
+                    },
+                    "type": "range"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 45
+      },
+      "id": 23,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (pg, layer) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(histogram_quantile(0.99, sum by (instance, device, le) (increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg1_host}\",device=~\"${pg1_iscsi}|${pg1_loop}|nvme0n1\",operation=\"$op\"}[$__range]) or increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg2_host}\",device=~\"${pg2_iscsi}|${pg2_loop}|nvme0n1\",operation=\"$op\"}[$__range]) or increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg3_host}\",device=~\"${pg3_iscsi}|${pg3_loop}|nvme0n1\",operation=\"$op\"}[$__range]))), \"pg\", \"PG-1\", \"instance\", \"${pg1_host}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_host}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_host}\"), \"layer\", \"① iSCSI\", \"device\", \"sd.*\"), \"layer\", \"② 이미지(loop)\", \"device\", \"loop.*\"), \"layer\", \"③ NVMe\", \"device\", \"nvme.*\")) >= 0) or (max by (pg, layer) (label_replace(label_replace(label_replace(label_replace(((label_replace(sum by (instance) (increase(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__range])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (increase(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__range])), \"op\", \"flush\", \"\", \"\")) or (label_replace(sum by (instance) (increase(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__range])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (increase(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__range])), \"op\", \"flush\", \"\", \"\")) or (label_replace(sum by (instance) (increase(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__range])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (increase(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__range])) / sum by (instance) (increase(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__range])), \"op\", \"flush\", \"\", \"\"))) and on (op) label_replace(vector(1), \"op\", \"$op\", \"\", \"\"), \"pg\", \"PG-1\", \"instance\", \"${pg1_host}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_host}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_host}\"), \"layer\", \"dm-thin (평균)\", \"\", \"\")) >= 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "층별 지연 요약 — 화면 범위 ($op)",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "layer",
+            "emptyValue": "null",
+            "rowField": "pg",
+            "valueField": "Value"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "iSCSI+dm-thin 몫 (①−②)",
+            "binary": {
+              "left": "① iSCSI",
+              "operator": "-",
+              "right": "② 이미지(loop)"
+            },
+            "mode": "binary",
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "이미지·캐시 몫 (②−③)",
+            "binary": {
+              "left": "② 이미지(loop)",
+              "operator": "-",
+              "right": "③ NVMe"
+            },
+            "mode": "binary",
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "dm-thin (평균)": 2,
+              "iSCSI+dm-thin 몫 (①−②)": 5,
+              "pg\\layer": 0,
+              "① iSCSI": 1,
+              "② 이미지(loop)": 3,
+              "③ NVMe": 4,
+              "이미지·캐시 몫 (②−③)": 6
+            },
+            "renameByName": {
+              "pg\\layer": "PG"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "PG"
+              }
+            ]
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "호스트 ${pg1_host}: ① iSCSI ${pg1_iscsi} → dm-thin ${pg1_dm} → ② 이미지 ${pg1_loop} → ③ NVMe. 위 층이 아래 층을 포함하므로, 선 사이 간격이 그 구간의 몫이다. ※ loop22에는 jenkins 볼륨 I/O도 섞인다. 이미지는 direct I/O.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*①.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*dm-thin.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "text",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*②.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*③.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 51
+      },
+      "id": 48,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(histogram_quantile(0.99, sum by (device, le) (rate(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg1_host}\",device=~\"${pg1_iscsi}|${pg1_loop}|nvme0n1\",operation=\"$op\"}[$__rate_interval]))), \"layer\", \"① iSCSI\", \"device\", \"sd.*\"), \"layer\", \"② 이미지(loop)\", \"device\", \"loop.*\"), \"layer\", \"③ NVMe\", \"device\", \"nvme.*\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{layer}} p99",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(((label_replace(sum by (instance) (rate(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__rate_interval])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (rate(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg1_host}\",device=\"${pg1_dm}\"}[$__rate_interval])), \"op\", \"flush\", \"\", \"\"))) and on (op) label_replace(vector(1), \"op\", \"$op\", \"\", \"\"), \"layer\", \"dm-thin (평균)\", \"\", \"\")) >= 0",
+          "instant": false,
+          "legendFormat": "dm-thin (평균)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "PG-1 층별 지연 ($op)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "호스트 ${pg2_host}: ① iSCSI ${pg2_iscsi} → dm-thin ${pg2_dm} → ② 이미지 ${pg2_loop} → ③ NVMe. 위 층이 아래 층을 포함하므로, 선 사이 간격이 그 구간의 몫이다. ※ 이미지는 buffered — write는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타난다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*①.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*dm-thin.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "text",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*②.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*③.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 51
+      },
+      "id": 49,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(histogram_quantile(0.99, sum by (device, le) (rate(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg2_host}\",device=~\"${pg2_iscsi}|${pg2_loop}|nvme0n1\",operation=\"$op\"}[$__rate_interval]))), \"layer\", \"① iSCSI\", \"device\", \"sd.*\"), \"layer\", \"② 이미지(loop)\", \"device\", \"loop.*\"), \"layer\", \"③ NVMe\", \"device\", \"nvme.*\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{layer}} p99",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(((label_replace(sum by (instance) (rate(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__rate_interval])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (rate(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg2_host}\",device=\"${pg2_dm}\"}[$__rate_interval])), \"op\", \"flush\", \"\", \"\"))) and on (op) label_replace(vector(1), \"op\", \"$op\", \"\", \"\"), \"layer\", \"dm-thin (평균)\", \"\", \"\")) >= 0",
+          "instant": false,
+          "legendFormat": "dm-thin (평균)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "PG-2 층별 지연 ($op)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "호스트 ${pg3_host}: ① iSCSI ${pg3_iscsi} → dm-thin ${pg3_dm} → ② 이미지 ${pg3_loop} → ③ NVMe. 위 층이 아래 층을 포함하므로, 선 사이 간격이 그 구간의 몫이다. ※ 이미지는 buffered — write는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타난다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "noValue": "쓰기 없음 (적재 시간대가 아니면 정상)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*①.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*dm-thin.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "text",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*②.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*③.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 51
+      },
+      "id": 50,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(label_replace(label_replace(histogram_quantile(0.99, sum by (device, le) (rate(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg3_host}\",device=~\"${pg3_iscsi}|${pg3_loop}|nvme0n1\",operation=\"$op\"}[$__rate_interval]))), \"layer\", \"① iSCSI\", \"device\", \"sd.*\"), \"layer\", \"② 이미지(loop)\", \"device\", \"loop.*\"), \"layer\", \"③ NVMe\", \"device\", \"nvme.*\")) >= 0",
+          "instant": false,
+          "legendFormat": "{{layer}} p99",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(label_replace(((label_replace(sum by (instance) (rate(node_disk_write_time_seconds_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_writes_completed_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__rate_interval])), \"op\", \"write\", \"\", \"\") or label_replace(sum by (instance) (rate(node_disk_flush_requests_time_seconds_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__rate_interval])) / sum by (instance) (rate(node_disk_flush_requests_total{job=\"integrations/unix\",instance=\"${pg3_host}\",device=\"${pg3_dm}\"}[$__rate_interval])), \"op\", \"flush\", \"\", \"\"))) and on (op) label_replace(vector(1), \"op\", \"$op\", \"\", \"\"), \"layer\", \"dm-thin (평균)\", \"\", \"\")) >= 0",
+          "instant": false,
+          "legendFormat": "dm-thin (평균)",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "PG-3 층별 지연 ($op)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      },
+      "id": 24,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "rate(wal_fpi) / rate(wal_records). 무작위 페이지 수정이 많거나 체크포인트가 잦으면 오른다(원인 1).",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "min": 0,
+              "noValue": "WAL 생성 없음 (적재 중에만 값이 나옴)",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": "percentunit"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "ops"
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        6,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 59
+          },
+          "id": 25,
+          "options": {
+            "legend": {
+              "calcs": [
+                "max",
+                "lastNotNull"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (instance) (rate(cnpg_collector_wal_fpi{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) / sum by (instance) (rate(cnpg_collector_wal_records{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}} FPI 비율",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (instance) (rate(cnpg_collector_wal_fpi{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}} FPI/s",
+              "refId": "B"
+            }
+          ],
+          "title": "FPI 비율 (WAL 레코드 중 페이지 전체 기록)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "pg_stat_io 쓰기·fsync 횟수/s. 시간(*_seconds)은 track_io_timing이 꺼져 있어 현재 0이라 횟수로 본다. 켜면 이 패널에 대기 시간 쿼리를 추가한다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "min": 0,
+              "noValue": "쓰기 없음 (적재 중에만 값이 나옴)",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": "iops"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        6,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 59
+          },
+          "id": 26,
+          "options": {
+            "legend": {
+              "calcs": [
+                "max",
+                "lastNotNull"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (instance, backend_type, object) (rate(cnpg_pg_stat_io_writes{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}} {{backend_type}} {{object}} 쓰기",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (instance, backend_type, object) (rate(cnpg_pg_stat_io_fsyncs{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}} {{backend_type}} {{object}} fsync",
+              "refId": "B"
+            }
+          ],
+          "title": "PG 쓰기 · fsync (pg_stat_io, 프로세스 종류별)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "프로세스 종류별로 1초 동안 디스크를 기다린 시간의 합(read+write+extend+fsync). 1이면 그 종류의 프로세스가 1초 내내 기다렸다는 뜻. 같은 종류가 여러 개면(client backend) 1을 넘을 수 있다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "min": 0,
+              "unit": "none"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 59
+          },
+          "id": 27,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (instance, backend_type, object) (rate(cnpg_pg_stat_io_read_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval]) + rate(cnpg_pg_stat_io_write_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval]) + rate(cnpg_pg_stat_io_extend_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval]) + rate(cnpg_pg_stat_io_fsync_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}[$__rate_interval])) > 0, \"pg\", \"PG-$1\", \"instance\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}} {{backend_type}}/{{object}}",
+              "refId": "A"
+            }
+          ],
+          "title": "프로세스별 디스크 대기 (초/초)",
+          "type": "timeseries"
+        }
+      ],
+      "title": "5. WAL 상세 (FPI · 프로세스별 쓰기·대기)",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 60
+      },
+      "id": 28,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "데이터 볼륨(80Gi)을 파일이 차지한 비율. kubelet_volume_stats 기준. DELETE 후에도 내려가지 않는다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 60
+          },
+          "id": 29,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "orientation": "vertical",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value_and_name",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+              "legendFormat": "PG-{{pg}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "실디스크 사용률",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Mixed --"
+          },
+          "description": "(사용량 − 테이블 안 빈 공간) ÷ 용량. 실제 행 데이터가 차지한 비율이다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "unit": "percent"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "R"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "PG-${__field.labels.pg}"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 60
+          },
+          "id": 30,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "auto",
+            "orientation": "vertical",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value_and_name",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "($U - $F) / $C * 100",
+              "refId": "R",
+              "type": "math"
+            },
+            {
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "cg64ex4w7yznkb"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "hide": true,
+              "rawQuery": true,
+              "rawSql": "with recursive cols as (\n  select c.oid relid, row_number() over (partition by c.oid order by a.attnum) rn,\n    case when a.attlen > 0 then a.attlen else coalesce(s.avg_width, 8) end w,\n    case when a.attlen = -1 and coalesce(s.avg_width, 8) < 127 then 1\n         else case a.attalign when 'd' then 8 when 'i' then 4 when 's' then 2 else 1 end end al\n  from pg_class c\n  join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'\n  join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped\n  left join pg_stats s on s.schemaname = n.nspname and s.tablename = c.relname and s.attname = a.attname\n  where c.relkind = 'r'\n), lay(relid, rn, off) as (\n  select distinct relid, 0::bigint, 0::numeric from cols\n  union all\n  select l.relid, c.rn, ceil(l.off / c.al) * c.al + c.w from lay l join cols c on c.relid = l.relid and c.rn = l.rn + 1\n), est as (\n  select l.relid, ceil((24 + max(l.off)) / 8) * 8 + 4 row_bytes from lay l group by l.relid\n), t as (\n  select c.relname, pg_relation_size(c.oid) heap, greatest(c.reltuples, 0) live,\n    floor(8168 / e.row_bytes) per_page\n  from est e join pg_class c on c.oid = e.relid\n)\nselect sum(greatest(heap - ceil(live / per_page) * 8192, 0))::bigint as \"free_bytes\" from t",
+              "refId": "F"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "hide": true,
+              "range": true,
+              "refId": "U"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "hide": true,
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "title": "빈 공간 제외 사용률",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "WAL 볼륨(15Gi) 사용률. standby 리플레이가 밀리면 standby 쪽이 먼저 찬다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 60
+          },
+          "id": 31,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "orientation": "vertical",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value_and_name",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "legendFormat": "PG-{{pg}}",
+              "range": true,
+              "refId": "W"
+            }
+          ],
+          "title": "WAL 사용률",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Mixed --"
+          },
+          "description": "VACUUM이 비워 둔 자리. PostgreSQL은 이 공간을 디스크에 돌려주지 않고 새 행을 넣을 때 다시 쓴다.\n\n계산: 테이블마다 heap 크기 − (살아 있는 행 수 ÷ 페이지당 행 수 × 8KB). 행 크기는 pg_stats 평균 폭과 컬럼 정렬로 추정. 인덱스 안 빈 페이지는 빠져 있어 실제 재사용 공간은 이보다 크다. standby 기준(데이터는 primary와 같음).",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "F"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "비워진 자리 (추정)"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 60
+          },
+          "id": 32,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value_and_name",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "cg64ex4w7yznkb"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "with recursive cols as (\n  select c.oid relid, row_number() over (partition by c.oid order by a.attnum) rn,\n    case when a.attlen > 0 then a.attlen else coalesce(s.avg_width, 8) end w,\n    case when a.attlen = -1 and coalesce(s.avg_width, 8) < 127 then 1\n         else case a.attalign when 'd' then 8 when 'i' then 4 when 's' then 2 else 1 end end al\n  from pg_class c\n  join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'\n  join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped\n  left join pg_stats s on s.schemaname = n.nspname and s.tablename = c.relname and s.attname = a.attname\n  where c.relkind = 'r'\n), lay(relid, rn, off) as (\n  select distinct relid, 0::bigint, 0::numeric from cols\n  union all\n  select l.relid, c.rn, ceil(l.off / c.al) * c.al + c.w from lay l join cols c on c.relid = l.relid and c.rn = l.rn + 1\n), est as (\n  select l.relid, ceil((24 + max(l.off)) / 8) * 8 + 4 row_bytes from lay l group by l.relid\n), t as (\n  select c.relname, pg_relation_size(c.oid) heap, greatest(c.reltuples, 0) live,\n    floor(8168 / e.row_bytes) per_page\n  from est e join pg_class c on c.oid = e.relid\n)\nselect sum(greatest(heap - ceil(live / per_page) * 8192, 0))::bigint as \"free_bytes\" from t",
+              "refId": "F"
+            }
+          ],
+          "title": "테이블 안 빈 공간 (재사용 대기)",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 64
+          },
+          "id": 33,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "데이터 볼륨 사용량 (84GB)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "max": 15740000000,
+              "min": 0,
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 64
+          },
+          "id": 34,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "WAL 볼륨 사용량 (상한 약 12GB / 15.7GB)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 64
+          },
+          "id": 35,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(label_replace(label_replace(node_filesystem_avail_bytes{mountpoint=\"/mnt/data/postgresql-wal\"}, \"pg\", \"PG-1\", \"instance\", \"${pg1_vm}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_vm}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_vm}\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "WAL 마운트 여유 (노드 기준)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".*호스트"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        6,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 72
+          },
+          "id": 36,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(node_filesystem_avail_bytes{mountpoint=\"/\",instance=~\"${pg1_vm}|${pg2_vm}|${pg3_vm}\"}, \"pg\", \"PG-1\", \"instance\", \"${pg1_vm}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_vm}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_vm}\"), \"where\", \"VM\", \"\", \"\") , \"x\", \"\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(node_filesystem_avail_bytes{mountpoint=\"/\",instance=~\"${pg1_host}|${pg2_host}|${pg3_host}\"}, \"pg\", \"PG-1\", \"instance\", \"${pg1_host}\"), \"pg\", \"PG-2\", \"instance\", \"${pg2_host}\"), \"pg\", \"PG-3\", \"instance\", \"${pg3_host}\"), \"where\", \"호스트\", \"\", \"\")",
+              "legendFormat": "{{pg}} {{where}}",
+              "refId": "A"
+            }
+          ],
+          "title": "루트 여유 공간 (실선 VM · 점선 호스트)",
+          "type": "timeseries"
+        }
+      ],
+      "title": "6. 용량 · 빈 공간",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "id": 37,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 61
+          },
+          "id": 38,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"dangubi-data\",container=\"postgres\"}[1m])), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "postgres CPU (core)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "custom": {
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "unit": "bytes"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 61
+          },
+          "id": 39,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(sum by (pod) (container_memory_working_set_bytes{namespace=\"dangubi-data\",container=\"postgres\"}), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "postgres 메모리",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic-by-name"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-1.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "blue",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-2.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "orange",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^PG-3.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "green",
+                      "mode": "fixed"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 61
+          },
+          "id": 40,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "label_replace(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\"}, \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "legendFormat": "{{pg}}",
+              "refId": "A"
+            }
+          ],
+          "title": "PostgreSQL 재시작 (누적)",
+          "type": "stat"
+        }
+      ],
+      "title": "7. 인스턴스 리소스",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 62
+      },
+      "id": 41,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "os-cmp1의 PG 볼륨 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 있으면 가끔 느린 요청이 있다.",
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 62
+          },
+          "id": 42,
+          "options": {
+            "calculate": false,
+            "cellGap": 1,
+            "color": {
+              "exponent": 0.5,
+              "mode": "scheme",
+              "scale": "exponential",
+              "scheme": "Oranges"
+            },
+            "filterValues": {
+              "le": 1e-09
+            },
+            "legend": {
+              "show": true
+            },
+            "rowsFrame": {
+              "layout": "auto"
+            },
+            "tooltip": {
+              "mode": "single",
+              "yHistogram": true
+            },
+            "yAxis": {
+              "unit": "s"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (le) (increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg1_host}\",device=\"${pg1_iscsi}\",operation=~\"write|flush\"}[$__rate_interval]))",
+              "format": "heatmap",
+              "instant": false,
+              "legendFormat": "{{le}}",
+              "refId": "A"
+            }
+          ],
+          "title": "PG-1 ① iSCSI 지연 분포 (write+flush)",
+          "type": "heatmap"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "os-cmp2의 PG 볼륨 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 있으면 가끔 느린 요청이 있다.",
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 62
+          },
+          "id": 43,
+          "options": {
+            "calculate": false,
+            "cellGap": 1,
+            "color": {
+              "exponent": 0.5,
+              "mode": "scheme",
+              "scale": "exponential",
+              "scheme": "Oranges"
+            },
+            "filterValues": {
+              "le": 1e-09
+            },
+            "legend": {
+              "show": true
+            },
+            "rowsFrame": {
+              "layout": "auto"
+            },
+            "tooltip": {
+              "mode": "single",
+              "yHistogram": true
+            },
+            "yAxis": {
+              "unit": "s"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (le) (increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg2_host}\",device=\"${pg2_iscsi}\",operation=~\"write|flush\"}[$__rate_interval]))",
+              "format": "heatmap",
+              "instant": false,
+              "legendFormat": "{{le}}",
+              "refId": "A"
+            }
+          ],
+          "title": "PG-2 ① iSCSI 지연 분포 (write+flush)",
+          "type": "heatmap"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "os-ctl1의 PG 볼륨 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 있으면 가끔 느린 요청이 있다.",
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 62
+          },
+          "id": 44,
+          "options": {
+            "calculate": false,
+            "cellGap": 1,
+            "color": {
+              "exponent": 0.5,
+              "mode": "scheme",
+              "scale": "exponential",
+              "scheme": "Oranges"
+            },
+            "filterValues": {
+              "le": 1e-09
+            },
+            "legend": {
+              "show": true
+            },
+            "rowsFrame": {
+              "layout": "auto"
+            },
+            "tooltip": {
+              "mode": "single",
+              "yHistogram": true
+            },
+            "yAxis": {
+              "unit": "s"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (le) (increase(ebpf_exporter_bio_latency_seconds_bucket{job=\"ebpf\",instance=\"${pg3_host}\",device=\"${pg3_iscsi}\",operation=~\"write|flush\"}[$__rate_interval]))",
+              "format": "heatmap",
+              "instant": false,
+              "legendFormat": "{{le}}",
+              "refId": "A"
+            }
+          ],
+          "title": "PG-3 ① iSCSI 지연 분포 (write+flush)",
+          "type": "heatmap"
+        }
+      ],
+      "title": "8. 데이터 볼륨(① iSCSI) 지연 분포 — heatmap",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      },
+      "id": 45,
+      "panels": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 0,
+            "y": 63
+          },
+          "id": 46,
+          "options": {
+            "enableLogDetails": true,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": " {namespace=\"dangubi\", pod=~\"daily-pipeline.*\"} |~ \"Step:|Job:|ERROR|WARN|Exception|reconcile|requeue|score\"",
+              "refId": "A"
+            }
+          ],
+          "title": "daily-pipeline 단계·오류",
+          "type": "logs"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 12,
+            "x": 12,
+            "y": 63
+          },
+          "id": 47,
+          "options": {
+            "enableLogDetails": true,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "{namespace=\"dangubi-data\", pod=~\"dangubi-postgresql-[0-9]+\"} |~ \"checkpoint (starting|complete)|restartpoint (starting|complete)|too frequently|FATAL|ERROR|PANIC|No space\"",
+              "refId": "A"
+            }
+          ],
+          "title": "PostgreSQL 체크포인트·restartpoint·오류",
+          "type": "logs"
+        }
+      ],
+      "title": "9. 로그",
+      "type": "row"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "dangubi",
+    "postgresql",
+    "storage"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "write",
+          "value": "write"
+        },
+        "description": "direct(PG-1)는 write, buffered(PG-2·3)는 flush에서 디스크 대기가 드러난다",
+        "hide": 0,
+        "label": "호스트 층 I/O 종류",
+        "name": "op",
+        "options": [
+          {
+            "selected": true,
+            "text": "write",
+            "value": "write"
+          },
+          {
+            "selected": false,
+            "text": "flush",
+            "value": "flush"
+          }
+        ],
+        "query": "write,flush",
+        "type": "custom"
+      },
+      {
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(cnpg_pg_stat_replication_replay_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}, application_name)",
+        "hide": 2,
+        "includeAll": true,
+        "multi": true,
+        "name": "standby",
+        "query": {
+          "query": "label_values(cnpg_pg_stat_replication_replay_lag_seconds{job=\"cnpg\",namespace=\"dangubi-data\"}, application_name)",
+          "refId": "v"
+        },
+        "refresh": 2,
+        "regex": "/dangubi-postgresql-(\\d+)/",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "os-cmp1",
+          "value": "os-cmp1"
+        },
+        "hide": 2,
+        "name": "pg1_host",
+        "options": [
+          {
+            "selected": true,
+            "text": "os-cmp1",
+            "value": "os-cmp1"
+          }
+        ],
+        "query": "os-cmp1",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "k8s-worker-4",
+          "value": "k8s-worker-4"
+        },
+        "hide": 2,
+        "name": "pg1_vm",
+        "options": [
+          {
+            "selected": true,
+            "text": "k8s-worker-4",
+            "value": "k8s-worker-4"
+          }
+        ],
+        "query": "k8s-worker-4",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "sdd",
+          "value": "sdd"
+        },
+        "hide": 2,
+        "name": "pg1_iscsi",
+        "options": [
+          {
+            "selected": true,
+            "text": "sdd",
+            "value": "sdd"
+          }
+        ],
+        "query": "sdd",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "loop22",
+          "value": "loop22"
+        },
+        "hide": 2,
+        "name": "pg1_loop",
+        "options": [
+          {
+            "selected": true,
+            "text": "loop22",
+            "value": "loop22"
+          }
+        ],
+        "query": "loop22",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "dm-5",
+          "value": "dm-5"
+        },
+        "hide": 2,
+        "name": "pg1_dm",
+        "options": [
+          {
+            "selected": true,
+            "text": "dm-5",
+            "value": "dm-5"
+          }
+        ],
+        "query": "dm-5",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "os-cmp2",
+          "value": "os-cmp2"
+        },
+        "hide": 2,
+        "name": "pg2_host",
+        "options": [
+          {
+            "selected": true,
+            "text": "os-cmp2",
+            "value": "os-cmp2"
+          }
+        ],
+        "query": "os-cmp2",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "k8s-worker-5",
+          "value": "k8s-worker-5"
+        },
+        "hide": 2,
+        "name": "pg2_vm",
+        "options": [
+          {
+            "selected": true,
+            "text": "k8s-worker-5",
+            "value": "k8s-worker-5"
+          }
+        ],
+        "query": "k8s-worker-5",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "sda",
+          "value": "sda"
+        },
+        "hide": 2,
+        "name": "pg2_iscsi",
+        "options": [
+          {
+            "selected": true,
+            "text": "sda",
+            "value": "sda"
+          }
+        ],
+        "query": "sda",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "loop10",
+          "value": "loop10"
+        },
+        "hide": 2,
+        "name": "pg2_loop",
+        "options": [
+          {
+            "selected": true,
+            "text": "loop10",
+            "value": "loop10"
+          }
+        ],
+        "query": "loop10",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "dm-4",
+          "value": "dm-4"
+        },
+        "hide": 2,
+        "name": "pg2_dm",
+        "options": [
+          {
+            "selected": true,
+            "text": "dm-4",
+            "value": "dm-4"
+          }
+        ],
+        "query": "dm-4",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "os-ctl1",
+          "value": "os-ctl1"
+        },
+        "hide": 2,
+        "name": "pg3_host",
+        "options": [
+          {
+            "selected": true,
+            "text": "os-ctl1",
+            "value": "os-ctl1"
+          }
+        ],
+        "query": "os-ctl1",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "k8s-worker-3",
+          "value": "k8s-worker-3"
+        },
+        "hide": 2,
+        "name": "pg3_vm",
+        "options": [
+          {
+            "selected": true,
+            "text": "k8s-worker-3",
+            "value": "k8s-worker-3"
+          }
+        ],
+        "query": "k8s-worker-3",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "sdb",
+          "value": "sdb"
+        },
+        "hide": 2,
+        "name": "pg3_iscsi",
+        "options": [
+          {
+            "selected": true,
+            "text": "sdb",
+            "value": "sdb"
+          }
+        ],
+        "query": "sdb",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "loop16",
+          "value": "loop16"
+        },
+        "hide": 2,
+        "name": "pg3_loop",
+        "options": [
+          {
+            "selected": true,
+            "text": "loop16",
+            "value": "loop16"
+          }
+        ],
+        "query": "loop16",
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "dm-4",
+          "value": "dm-4"
+        },
+        "hide": 2,
+        "name": "pg3_dm",
+        "options": [
+          {
+            "selected": true,
+            "text": "dm-4",
+            "value": "dm-4"
+          }
+        ],
+        "query": "dm-4",
+        "type": "constant"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "DangUBI PostgreSQL 스토리지 I/O",
+  "uid": "dangubi-pg-storage-io"
+}

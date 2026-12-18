@@ -24,3 +24,41 @@ datasources:
     editable: false
     jsonData:
       implementation: prometheus
+
+  # PostgreSQL 복제본 읽기 전용 조회 (데이터 파이프라인 정합성 대시보드, data-pipeline 알림, Slack 조회 링크).
+  # 처음엔 Grafana 화면에서 추가했던 것을 모니터링 VM 이중화를 위해 파일로 옮겼다.
+  # name·uid는 화면에서 만든 기존 값과 같아야 Grafana가 기존 데이터소스를 그대로 넘겨받는다.
+  # uid를 바꾸면 alerting/data-pipeline.yml과 defaults의 grafana_postgres_datasource_uid도 같이 바꾼다
+  - name: grafana-postgresql-datasource
+    uid: cg64ex4w7yznkb
+    type: grafana-postgresql-datasource
+    access: proxy
+    # PostgreSQL 복제본 VIP (MetalLB). 접속 설정은 DangUBI_GitOps docs/grafana-postgresql.md
+    url: 172.16.10.203:5432
+    user: grafana_ro
+    editable: false
+    jsonData:
+      database: ubi
+      sslmode: require
+      # 화면에서 고를 수 있는 가장 높은 버전 (실제 DB는 18)
+      postgresVersion: 1500
+      maxOpenConns: 5
+      timescaledb: false
+    secureJsonData:
+      # grafana.env의 환경변수. Grafana가 프로비저닝을 읽을 때 값을 채운다
+      password: ${GRAFANA_POSTGRES_RO_PASSWORD}
+
+  # AWS 쪽 지표·로그 조회 (AWS 대시보드). 읽기 전용 IAM 키로 인터넷을 거쳐 CloudWatch API를 부른다.
+  # 처음엔 Grafana 화면에서 추가했던 것을 모니터링 VM 이중화를 위해 파일로 옮겼다. name·uid는 기존 값 그대로
+  - name: cloudwatch
+    uid: dg45o0tzv4rnke
+    type: cloudwatch
+    access: proxy
+    editable: false
+    jsonData:
+      authType: keys
+      defaultRegion: ap-northeast-2
+    secureJsonData:
+      # grafana.env의 환경변수
+      accessKey: ${GRAFANA_CLOUDWATCH_ACCESS_KEY_ID}
+      secretKey: ${GRAFANA_CLOUDWATCH_SECRET_ACCESS_KEY}

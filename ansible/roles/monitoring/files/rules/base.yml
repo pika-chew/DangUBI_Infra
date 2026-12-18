@@ -9,12 +9,36 @@ groups:
         annotations:
           summary: 알림 파이프라인 정상 동작 확인용 하트비트
 
+  - name: alertmanager-cluster
+    rules:
+      # 모니터링 VM 두 대의 Alertmanager가 서로 보지 못하는 상태. 한 대가 죽었거나 9094(TCP·UDP)가 막힌 것.
+      # 서로 못 보면 각자 알림을 보내 Slack에 같은 알림이 두 번 갈 수 있다. 살아 있는 VM의 Alertmanager가 보낸다
+      - alert: AlertmanagerClusterIncomplete
+        expr: alertmanager_cluster_members{job="alertmanager"} < 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.cluster }}의 Alertmanager가 클러스터 멤버를 {{ $value }}개만 봄 (상대 모니터링 VM 장애 또는 9094 차단)"
+
   - name: scrape
     rules:
+      # openstack-exporter는 VIP를 가진 VM에서만 돌아 standby VM의 수집은 늘 실패하므로 빼고 아래 규칙으로 본다
       - alert: TargetDown
-        expr: up == 0
+        expr: up{job!="openstack"} == 0
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "{{ $labels.job }} 대상({{ $labels.instance }})이 2분 이상 응답하지 않음"
+
+      # 두 모니터링 VM 중 어디에서도 openstack-exporter 수집이 되지 않음 (VIP를 가진 VM의 exporter 장애, OpenStack API 장애)
+      - alert: OpenStackExporterDown
+        expr: (max(up{job="openstack"}) or vector(0)) < 1
+        for: 5m
+        labels:
+          severity: warning
+          env: private
+          cluster: observability
+        annotations:
+          summary: "openstack-exporter 수집이 5분 이상 되지 않음 (VIP를 가진 모니터링 VM의 exporter 또는 OpenStack API 확인)"

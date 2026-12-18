@@ -1,0 +1,37 @@
+---
+# 팀원이 접속하는 VIP(Grafana)를 active VM에 붙인다. 데이터 수집·알림은 VIP와 상관없이 두 VM 모두 한다
+- name: Install keepalived
+  ansible.builtin.apt:
+    name: [keepalived, curl]
+    state: present
+
+# 상태가 바뀔 때 openstack-exporter를 켜고 끄는 스크립트. enable_script_security라 root 소유, 다른 사용자 쓰기 불가
+- name: Install VIP notify script
+  ansible.builtin.template:
+    src: monitoring-vip-notify.j2
+    dest: /usr/local/bin/monitoring-vip-notify
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Render keepalived config
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: '0600'
+    validate: keepalived -t -f %s
+  notify: Restart keepalived
+
+- name: Ensure keepalived is enabled and running
+  ansible.builtin.systemd_service:
+    name: keepalived
+    enabled: true
+    state: started
+
+# 배포가 compose를 다시 올려도 openstack-exporter 상태가 VIP 보유 여부와 맞도록 매번 맞춘다
+- name: Sync openstack-exporter with VIP ownership
+  ansible.builtin.command: /usr/local/bin/monitoring-vip-notify sync
+  changed_when: false
+  when: monitoring_openstack_exporter_enabled

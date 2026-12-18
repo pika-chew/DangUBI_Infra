@@ -6,8 +6,12 @@ alloy_version: ""
 alloy_env: private
 # alloy_cluster는 inventory/group_vars에서 그룹별로 지정
 
-# 메트릭을 보낼 Prometheus remote write 주소 (inventory/group_vars에서 지정)
-# alloy_remote_write_url: http://<모니터링 VM>/api/v1/write
+# 메트릭을 보낼 Prometheus remote write 주소 목록 (inventory/group_vars에서 지정)
+# 모니터링 VM 이중화: 두 VM에 같은 데이터를 보낸다. 한쪽이 죽어도 다른 쪽 전송은 계속되고,
+# 죽은 쪽 몫은 WAL에 쌓였다가 살아나면 다시 보낸다
+# alloy_remote_write_urls:
+#   - http://<모니터링 VM1>:9090/api/v1/write
+#   - http://<모니터링 VM2>:9090/api/v1/write
 # 백엔드에 인증을 붙일 때만 지정 (비밀번호는 Vault)
 # alloy_remote_write_username:
 # alloy_remote_write_password:
@@ -33,8 +37,12 @@ alloy_textfile_directory: ""
 # 하드웨어가 있는 그룹에서만 지정 (openstack_nodes: wifi)
 alloy_enable_collectors: []
 
-# 로그를 보낼 Loki push 주소. 지정한 그룹만 로그를 수집한다 (inventory/group_vars에서 지정)
-# alloy_loki_url: http://<모니터링 VM>:3100/loki/api/v1/push
+# 로그를 보낼 Loki push 주소 목록. 지정한 그룹만 로그를 수집한다 (inventory/group_vars에서 지정)
+# 메트릭과 달리 로그는 디스크에 쌓아두지 않아, 죽은 VM 몫은 재시도(기본 10회, 약 10분)가 끝나면 버려진다
+# 주소마다 큐가 따로 있지만 큐(기본 10MiB)가 차면 다른 주소 전송까지 막힐 수 있다 (장애 시험에서 확인)
+# alloy_loki_urls:
+#   - http://<모니터링 VM1>:3100/loki/api/v1/push
+#   - http://<모니터링 VM2>:3100/loki/api/v1/push
 
 # 수집할 Kolla 서비스 로그 폴더 (/var/log/kolla/<이름>/*.log). 호스트에 없는 폴더는 무시된다
 alloy_kolla_log_services: []

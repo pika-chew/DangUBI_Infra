@@ -5,10 +5,21 @@ global:
 rule_files:
   - /etc/prometheus/rules/*.yml
 
+storage:
+  tsdb:
+    out_of_order_time_window: {{ prometheus_out_of_order_time_window }}
+
+# 같은 VM과 상대 VM의 Alertmanager 모두에 보낸다. 한쪽이 죽어도 남은 쪽이 받고,
+# 둘 다 받은 알림은 Alertmanager 클러스터가 한 번만 보낸다.
+# 두 Prometheus가 같은 데이터로 같은 알림을 만들므로 라벨이 같아 하나로 합쳐진다 (external_labels를 다르게 두지 않는다)
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: ["alertmanager:9093"]
+        - targets:
+            - "alertmanager:9093"
+{% for ip in monitoring_peer_ips %}
+            - "{{ ip }}:{{ alertmanager_port }}"
+{% endfor %}
 
 # 모니터링 VM 자기 감시. VM 호스트 메트릭은 이후 Alloy 롤에서 추가
 scrape_configs:

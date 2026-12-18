@@ -1,0 +1,48 @@
+#!/bin/sh
+# keepalived가 상태를 바꿀 때 부르는 스크립트. VIP를 가진 VM(MASTER)에서만 openstack-exporter를 돌린다.
+# 두 VM에서 같이 돌리면 OpenStack API 호출이 2배가 되기 때문이다. 데이터 수집·알림은 두 VM 모두 그대로 한다.
+#
+# keepalived notify: monitoring-vip-notify INSTANCE MONITORING <MASTER|BACKUP|FAULT|STOP>
+# Ansible에서 직접:  monitoring-vip-notify sync     지금 VIP 보유 여부에 맞춰 켜거나 끈다 (배포마다)
+#                    monitoring-vip-notify restart  VIP를 가진 VM이면 재시작 (clouds.yaml이 바뀌었을 때)
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+VIP="{{ monitoring_vip }}"
+COMPOSE="docker compose --project-directory {{ monitoring_dir }} --profile vip"
+
+has_vip() {
+    ip -4 -o addr show | grep -q " ${VIP}/"
+}
+
+start_exporter() {
+    logger -t monitoring-vip "VIP 보유: openstack-exporter 시작"
+    $COMPOSE up -d openstack-exporter
+}
+
+stop_exporter() {
+    logger -t monitoring-vip "VIP 없음: openstack-exporter 중지"
+    $COMPOSE stop openstack-exporter
+}
+
+case "${1:-}" in
+    INSTANCE|GROUP)
+        case "${3:-}" in
+            MASTER) start_exporter ;;
+            *)      stop_exporter ;;
+        esac
+        ;;
+    sync)
+        if has_vip; then start_exporter; else stop_exporter; fi
+        ;;
+    restart)
+        if has_vip; then
+            logger -t monitoring-vip "openstack-exporter 재시작"
+            $COMPOSE restart openstack-exporter
+        fi
+        ;;
+    *)
+        echo "usage: $0 sync|restart  (또는 keepalived notify 인자)" >&2
+        exit 2
+        ;;
+esac

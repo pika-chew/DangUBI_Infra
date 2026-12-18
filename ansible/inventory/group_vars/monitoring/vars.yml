@@ -1,6 +1,19 @@
 ---
 # 비밀값은 같은 디렉토리의 vault.yml(ansible-vault로 암호화)에 vault_ 접두어로 둔다
 grafana_admin_password: "{{ vault_grafana_admin_password }}"
+# Grafana PostgreSQL 데이터소스 계정(grafana_ro) 비밀번호. 원본은 HashiCorp Vault ubi/postgresql/grafana-ro의 password
+grafana_postgres_ro_password: "{{ vault_grafana_postgres_ro_password }}"
+# Grafana CloudWatch 데이터소스 읽기 전용 IAM 키 (콘솔에서 만든 키. Terraform에는 없다)
+grafana_cloudwatch_access_key_id: "{{ vault_grafana_cloudwatch_access_key_id }}"
+grafana_cloudwatch_secret_access_key: "{{ vault_grafana_cloudwatch_secret_access_key }}"
+# Grafana 팀원 계정. 모든 모니터링 VM에 API로 똑같이 만든다 (roles/monitoring/tasks/grafana_users.yml)
+# 비밀번호는 vault.yml의 vault_grafana_user_passwords에 login: 비밀번호 형태로 둔다
+grafana_users:
+  - { login: hong, role: Admin }
+  - { login: lee, role: Editor }
+  - { login: park, role: Editor }
+  - { login: go, role: Editor }
+grafana_user_passwords: "{{ vault_grafana_user_passwords }}"
 alertmanager_slack_webhook_url: "{{ vault_alertmanager_slack_webhook_url }}"
 # data-pipeline 채널 웹훅. 규칙에 domain: data-pipeline이 붙은 알람만 이 채널로 간다
 alertmanager_data_pipeline_slack_webhook_url: "{{ vault_alertmanager_data_pipeline_slack_webhook_url }}"
@@ -18,15 +31,32 @@ ghcr_pull_token: "{{ vault_ghcr_pull_token }}"
 ai_holmes_api_key: "{{ vault_ai_holmes_api_key }}"
 ai_litellm_master_key: "{{ vault_ai_litellm_master_key }}"
 
-# 자기 감시 Alloy: 같은 VM이므로 Nginx를 거치지 않고 Prometheus로 직접 전송
+# 상대 모니터링 VM의 사설 IP 목록 (monitoring 그룹의 다른 호스트의 monitoring_private_ip). 직접 지정하지 않는다
+# Alertmanager 클러스터 peer, Prometheus의 알림 대상, 자기 감시 Alloy의 전송 대상에 쓴다
+monitoring_peer_ips: >-
+  {{ groups['monitoring'] | difference([inventory_hostname])
+     | map('extract', hostvars, 'monitoring_private_ip') | list }}
+
+# 팀원이 접속하는 Grafana VIP (keepalived). OpenStack 예약 포트 observability-vip에 Floating IP가 연결돼 있다
+# 두 VM 포트에 allowed_address_pairs로 이 IP가 허용돼 있고, sg-obs끼리 VRRP(112)가 열려 있다
+monitoring_vip: 172.16.20.25
+monitoring_vip_floating_ip: 10.20.0.142
+
+# 자기 감시 Alloy: 같은 VM의 Prometheus·Loki로 직접 전송하고, 상대 VM에도 보낸다.
+# 그래야 한쪽 VM이 죽었을 때 남은 VM이 AlloyMetricsMissing으로 알 수 있다 (sg-obs끼리 9090, 3100 허용)
 alloy_cluster: observability-vm
-alloy_remote_write_url: http://localhost:9090/api/v1/write
-alloy_loki_url: http://localhost:3100/loki/api/v1/push
+alloy_remote_write_urls: >-
+  {{ ['http://localhost:9090/api/v1/write']
+     + monitoring_peer_ips | map('regex_replace', '^', 'http://') | map('regex_replace', '$', ':9090/api/v1/write') | list }}
+alloy_loki_urls: >-
+  {{ ['http://localhost:3100/loki/api/v1/push']
+     + monitoring_peer_ips | map('regex_replace', '^', 'http://') | map('regex_replace', '$', ':3100/loki/api/v1/push') | list }}
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
-alloy_journal_units: [docker.service, alloy.service, ssh.service]
+alloy_journal_units: [docker.service, alloy.service, ssh.service, keepalived.service]
 alloy_journal_containers: [prometheus, alertmanager, loki, grafana, openstack-exporter, ai-analyzer, holmes, litellm]
 
 # 같은 VM의 openstack-exporter. 수집할 때마다 OpenStack API를 호출해 느리므로 Kolla 기본값과 같은 간격·타임아웃
+# exporter는 VIP를 가진 VM에서만 돌아 standby VM의 수집은 실패(up=0)한다. TargetDown에서 빼고 OpenStackExporterDown으로 본다
 alloy_scrape_jobs:
   - { name: openstack, address: "localhost:9180", interval: 60s, timeout: 45s }

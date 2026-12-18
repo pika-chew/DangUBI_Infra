@@ -1,0 +1,469 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Flavor 변경 당시 노드별 메모리 변화를 확인하기 위해 생성한 개인용 대시보드",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "회색 면: 물리 호스트의 MemTotal−MemAvailable. 파란 점선: 이 호스트에 있는 VM의 QEMU RSS. 색 실선: 같은 시점에 이 호스트의 Kubernetes VM에 배치된 Pod 중 선택 기간 최대 working set 상위 6개. 세 지표는 같은 축에서 비교하고 합산하지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 3,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#a1afc5",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              {
+                "id": "custom.lineStyle"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73A5F0",
+                  "mode": "palette-classic"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "solid"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "opacity"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 50
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 19,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.0.2",
+      "repeat": "node",
+      "repeatDirection": "v",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{instance=~\"$node(:.*)?\"}\r\n- node_memory_MemAvailable_bytes{instance=~\"$node(:.*)?\"}\r\n",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "Host - {{instance}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "libvirt_domain_memory_stats_rss_bytes{instance=~\"$node(:.*)?\"}\r\n* on(instance, domain) group_left(instance_name)\r\nlibvirt_domain_openstack_info{instance=~\"$node(:.*)?\"}\r\n",
+          "legendFormat": "VM - {{instance_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(sum by(node,namespace,pod) (max by(namespace,pod,container) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",pod!=\"\"}) * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node=~\"k8s-worker-[0-9]+\"})) and on(node) max by(node) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-(worker|control)-[0-9]+\"}, \"node\", \"$1\", \"instance_name\", \"(.*)\"))) and on(node,namespace,pod) (topk(6, max_over_time(((sum by(node,namespace,pod) (max by(namespace,pod,container) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",pod!=\"\"}) * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node=~\"k8s-worker-[0-9]+\"})) and on(node) max by(node) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-(worker|control)-[0-9]+\"}, \"node\", \"$1\", \"instance_name\", \"(.*)\"))))[$__range:5m] @ end())))",
+          "instant": false,
+          "legendFormat": "Pod · {{node}} / {{pod}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "$node · 호스트 → VM → Pod 메모리",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "QEMU RSS와 게스트 Linux의 파일 캐시·완전히 빈 메모리·익명 메모리, 그리고 Pod working set 합계를 같은 시간에 비교합니다. 이 지표들은 일부 겹치므로 합산하지 않습니다. 빈 메모리가 늘어도 RSS가 유지되면 게스트에서 확보한 공간이 호스트 RSS 감소로 이어지지 않은 구간입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 3,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.0.2",
+      "repeat": "node",
+      "repeatDirection": "v",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "libvirt_domain_memory_stats_rss_bytes{instance=~\"${node:regex}(:.*)?\"} * on(instance,domain) group_left(instance_name) libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-worker-[0-9]+\"}",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "VM RSS · {{instance_name}} · {{domain}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(nodename) (label_replace(max by(namespace,pod,container) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",pod!=\"\"}) * on(namespace,pod) group_left(node) max by(namespace,pod,node) (kube_pod_info{node=~\"k8s-worker-[0-9]+\"}),\"nodename\",\"$1\",\"node\",\"(.*)\")) and on(nodename) max by(nodename) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-worker-[0-9]+\"},\"nodename\",\"$1\",\"instance_name\",\"(.*)\"))",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "Pod working set 합계 · {{nodename}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "((node_memory_Active_file_bytes + node_memory_Inactive_file_bytes) * on(instance,job) group_left(nodename) max by(instance,job,nodename) (node_uname_info{nodename=~\"k8s-worker-[0-9]+\"})) and on(nodename) max by(nodename) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-worker-[0-9]+\"},\"nodename\",\"$1\",\"instance_name\",\"(.*)\"))",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "게스트 파일 캐시 · {{nodename}}",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(node_memory_MemFree_bytes * on(instance,job) group_left(nodename) max by(instance,job,nodename) (node_uname_info{nodename=~\"k8s-worker-[0-9]+\"})) and on(nodename) max by(nodename) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-worker-[0-9]+\"},\"nodename\",\"$1\",\"instance_name\",\"(.*)\"))",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "게스트 빈 메모리 · {{nodename}}",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(node_memory_AnonPages_bytes * on(instance,job) group_left(nodename) max by(instance,job,nodename) (node_uname_info{nodename=~\"k8s-worker-[0-9]+\"})) and on(nodename) max by(nodename) (label_replace(libvirt_domain_openstack_info{instance=~\"${node:regex}(:.*)?\",instance_name=~\"k8s-worker-[0-9]+\"},\"nodename\",\"$1\",\"instance_name\",\"(.*)\"))",
+          "hide": false,
+          "instant": false,
+          "legendFormat": "게스트 익명 메모리 · {{nodename}}",
+          "range": true,
+          "refId": "E"
+        }
+      ],
+      "title": "$node · Pod 종료 후 워커 VM RSS 진단",
+      "type": "timeseries"
+    }
+  ],
+  "preload": false,
+  "schemaVersion": 41,
+  "tags": [],
+  "templating": {
+    "list": [
+      {
+        "allowCustomValue": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(node_memory_MemTotal_bytes,instance)",
+        "description": "",
+        "includeAll": true,
+        "multi": true,
+        "name": "node",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(node_memory_MemTotal_bytes,instance)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "regex": "/^(os-ctl[1-3]).*/",
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": [
+            "k8s-worker-3"
+          ],
+          "value": [
+            "k8s-worker-3"
+          ]
+        },
+        "includeAll": true,
+        "label": "분석할 워커",
+        "multi": true,
+        "name": "worker",
+        "options": [
+          {
+            "selected": false,
+            "text": "k8s-worker-1",
+            "value": "k8s-worker-1"
+          },
+          {
+            "selected": false,
+            "text": "k8s-worker-2",
+            "value": "k8s-worker-2"
+          },
+          {
+            "selected": true,
+            "text": "k8s-worker-3",
+            "value": "k8s-worker-3"
+          },
+          {
+            "selected": false,
+            "text": "k8s-worker-4",
+            "value": "k8s-worker-4"
+          },
+          {
+            "selected": false,
+            "text": "k8s-worker-5",
+            "value": "k8s-worker-5"
+          }
+        ],
+        "query": "k8s-worker-1,k8s-worker-2,k8s-worker-3,k8s-worker-4,k8s-worker-5",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "2026-12-06T15:00:00.000Z",
+    "to": "2026-12-15T14:59:59.000Z"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "노드별 메모리 변화량 확인용",
+  "uid": "691dd48f-34a4-48fd-a77b-4aa74f6d3ee4"
+}

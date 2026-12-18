@@ -34,8 +34,17 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
+      # 클러스터: 상대 VM의 Alertmanager와 알림 기록(nflog)·silence를 주고받는다.
+      # 컨테이너 IP는 밖에서 닿지 않으므로 VM 사설 IP를 상대에게 알린다
+      - --cluster.listen-address=0.0.0.0:{{ alertmanager_cluster_port }}
+      - --cluster.advertise-address={{ monitoring_private_ip }}:{{ alertmanager_cluster_port }}
+{% for ip in monitoring_peer_ips %}
+      - --cluster.peer={{ ip }}:{{ alertmanager_cluster_port }}
+{% endfor %}
     ports:
       - "{{ alertmanager_port }}:9093"
+      - "{{ alertmanager_cluster_port }}:{{ alertmanager_cluster_port }}/tcp"
+      - "{{ alertmanager_cluster_port }}:{{ alertmanager_cluster_port }}/udp"
     volumes:
       - {{ monitoring_dir }}/alertmanager:/etc/alertmanager:ro
       - {{ monitoring_data_dir }}/alertmanager:/alertmanager
@@ -82,11 +91,16 @@ services:
       retries: 5
       start_period: 30s
 
+{% if monitoring_openstack_exporter_enabled %}
   # OpenStack API(Kolla 내부 VIP)를 호출해 VM·자원 현황을 내보낸다
   # ctl 노드 장애 시연 중에도 수집이 끊기지 않도록 ctl 노드가 아닌 이 VM에서 실행한다
   openstack-exporter:
     image: {{ openstack_exporter_image }}
     container_name: openstack-exporter
+{% if monitoring_vip is defined %}
+    # VIP를 가진 VM에서만 돈다. 기본 up에서는 빠지고, keepalived notify 스크립트가 켜고 끈다
+    profiles: [vip]
+{% endif %}
     restart: unless-stopped
     # clouds.yaml(0600) 소유자와 맞춘다. 이미지 기본 사용자에 맡기면 파일을 못 읽는다
     user: "65534:65534"
@@ -104,6 +118,8 @@ services:
       - "127.0.0.1:{{ openstack_exporter_port }}:9180"
     volumes:
       - {{ monitoring_dir }}/openstack-exporter/clouds.yaml:/etc/openstack/clouds.yaml:ro
+{% endif %}
+{% if monitoring_aiops_enabled %}
 
   # AI 알람 분석 에이전트 (DangUBI_AIOps). Alertmanager가 ai_analyze="true" 알람을 웹훅으로 보낸다
   # 같은 네트워크의 Alertmanager만 접근하면 되므로 호스트 포트를 열지 않는다 (http://ai-analyzer:8000/webhook)
@@ -147,6 +163,7 @@ services:
     mem_limit: {{ ai_litellm_mem_limit }}
     env_file:
       - {{ monitoring_dir }}/litellm/litellm.env
+{% endif %}
 
 networks:
   default:
