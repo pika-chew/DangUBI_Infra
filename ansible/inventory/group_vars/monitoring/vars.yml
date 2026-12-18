@@ -42,10 +42,10 @@ monitoring_peer_ips: >-
 alloy_cluster: observability-vm
 alloy_remote_write_urls: >-
   {{ ['http://localhost:9090/api/v1/write']
-     + monitoring_peer_ips | map('regex_replace', '^(.*)$', 'http://\\1:9090/api/v1/write') | list }}
+     + monitoring_peer_ips | map('regex_replace', '^', 'http://') | map('regex_replace', '$', ':9090/api/v1/write') | list }}
 alloy_loki_urls: >-
   {{ ['http://localhost:3100/loki/api/v1/push']
-     + monitoring_peer_ips | map('regex_replace', '^(.*)$', 'http://\\1:3100/loki/api/v1/push') | list }}
+     + monitoring_peer_ips | map('regex_replace', '^', 'http://') | map('regex_replace', '$', ':3100/loki/api/v1/push') | list }}
 
 # 컨테이너는 roles/monitoring의 docker-compose에서 logging driver를 journald로 지정
 alloy_journal_units: [docker.service, alloy.service, ssh.service]
