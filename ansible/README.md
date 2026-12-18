@@ -214,38 +214,30 @@ ansible-playbook playbooks/alloy.yml --limit openstack_pg_hosts --ask-become-pas
 
 ## Vault setup
 
-Vault 전용 VM(`vault-vm`)에 HashiCorp Vault를 설치합니다.
+Vault는 `vault-vm`, `vault-2`, `vault-3`에서 Raft를 사용합니다. 데이터 경로는 각 VM의 `/opt/vault/data`입니다. 클라이언트 주소는 내부 `https://172.16.20.33:8200`, 외부 `https://10.20.0.173:8200`입니다. Ansible은 인벤토리에 등록한 VM별 Floating IP로 접속합니다.
 
-- 주소: Floating IP `10.20.0.170` / 사설 IP `172.16.20.30`
-- Ansible은 Floating IP로 접속 (`inventory/hosts.yml`의 `vault` 그룹)
-- 설치 방식: HashiCorp 공식 APT 저장소 + systemd (`vault.service`)
-- 스토리지: 단일 노드 Raft(integrated storage), 데이터는 루트 디스크 `/opt/vault/data`
+1. Terraform으로 Vault VIP 네트워크를 적용하고 기존 Vault의 Raft 스냅샷을 확인합니다.
+2. `ansible-playbook playbooks/vault.yml --limit vault-2`를 실행합니다. 기존 클러스터의 키로 unseal하고, 리더에서 `vault operator raft list-peers`로 합류를 확인합니다. `vault-3`도 같은 순서로 합류시킵니다. 복제본에서 `vault operator init`을 실행하면 별도 클러스터가 생깁니다.
+3. 두 복제본이 unseal되어 투표 멤버로 동작하는 것을 확인한 뒤 `--limit vault-vm`으로 기존 노드를 갱신하고 다시 unseal합니다.
+4. 기존 CA로 두 VIP의 `/v1/sys/health`를 조회해 active 응답(HTTP 200)을 확인한 후 클라이언트 주소를 전환합니다.
 
-```bash
-# 최초 1회: jenkins-vm에서 SSH 접속해 host key 등록, sudo 확인
-ssh ubuntu@10.20.0.170 'sudo -n true && echo sudo-ok'
-
-ansible-galaxy collection install -r collections/requirements.yml   # community.crypto 추가됨
-ansible vault -m ping
-ansible-playbook playbooks/vault.yml
-```
 `vault.yml`: APT로 Vault 설치 후 패키지 hold, TLS 인증서 발급, `/etc/vault.d/vault.hcl` 생성, 서비스 실행 후 `/v1/sys/health`로 상태 확인
 
 | 포트 | 용도 |
 |---|---|
 | 8200 | API·UI (HTTPS) |
-| 8201 | 클러스터 통신 (단일 노드라 현재 미사용) |
+| 8201 | Raft 노드 간 통신 |
 
 - 버전, 포트, 경로, 인증서 유효기간: `roles/vault/defaults/main.yml`
   - 변수 접두어는 `hashicorp_vault_`. `vault_` 접두어는 Ansible Vault 비밀값 전용
   - `hashicorp_vault_version`을 비우면 최신 버전 설치. 설치 후 `apt-mark hold`하므로 업그레이드는 이 값을 바꿔서 진행
-- 호스트별 값(사설 IP, 인증서 SAN 추가 주소): `inventory/group_vars/vault/vars.yml`
+- 노드 IP는 `inventory/hosts.yml`, VIP와 인증서 SAN은 `inventory/group_vars/vault/vars.yml`에서 지정합니다.
 - Raft 스토리지 공식 권장에 따라 `disable_mlock = true`로 두고, 대신 role이 swap을 끈다
 - 설정 파일이 바뀌면 서비스를 재시작하며, **재시작하면 sealed 상태가 되므로 다시 unseal 필요**. 인증서만 바뀐 경우는 reload(SIGHUP)라 sealed 되지 않음
 
 ### TLS
 
-부트스트랩용 자체 CA를 VM에서 만들고, 그 CA로 서버 인증서를 발급합니다.
+기존 `vault-vm`의 CA로 각 노드의 서버 인증서를 서명합니다. 복제본에는 CA 인증서만 배포합니다.
 
 - CA 인증서: `/opt/vault/tls/vault-ca.crt` (플레이북이 jenkins-vm의 `~/.vault/dangubi-vault-ca.crt`로 복사)
 - 서버 인증서 SAN: 사설 IP, `127.0.0.1`, `localhost`, 호스트명 + `hashicorp_vault_tls_extra_sans`(Floating IP)

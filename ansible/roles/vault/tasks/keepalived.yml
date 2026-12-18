@@ -1,0 +1,27 @@
+---
+- name: Verify the Vault IP is on the default interface
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.default_ipv4.address == hashicorp_vault_private_ip
+
+- name: Install Keepalived and curl
+  ansible.builtin.apt:
+    name: [keepalived, curl]
+    state: present
+    policy_rc_d: 101
+
+- name: Configure Vault VIP
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: /usr/sbin/keepalived --config-test -f %s
+  notify: Reload Vault Keepalived
+
+- name: Start Keepalived
+  ansible.builtin.systemd:
+    name: keepalived
+    enabled: true
+    state: started

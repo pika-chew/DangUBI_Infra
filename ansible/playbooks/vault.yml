@@ -2,6 +2,7 @@
 - name: Deploy HashiCorp Vault
   hosts: vault
   become: true
+  serial: 1
 
   roles:
     - vault
