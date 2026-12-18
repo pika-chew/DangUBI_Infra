@@ -15,6 +15,14 @@
     fail_msg: "grafana_postgres_ro_password가 없습니다. vault.yml에 vault_grafana_postgres_ro_password를 추가하세요 (원본: HashiCorp Vault ubi/postgresql/grafana-ro)."
   no_log: true
 
+- name: Verify Grafana CloudWatch keys are set
+  ansible.builtin.assert:
+    that:
+      - grafana_cloudwatch_access_key_id | default('') | length > 0
+      - grafana_cloudwatch_secret_access_key | default('') | length > 0
+    fail_msg: "Grafana CloudWatch 키가 없습니다. vault.yml에 vault_grafana_cloudwatch_access_key_id, vault_grafana_cloudwatch_secret_access_key를 추가하세요."
+  no_log: true
+
 - name: Verify openstack-exporter password is set
   ansible.builtin.assert:
     that:

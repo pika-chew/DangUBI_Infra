@@ -47,3 +47,18 @@ datasources:
     secureJsonData:
       # grafana.env의 환경변수. Grafana가 프로비저닝을 읽을 때 값을 채운다
       password: ${GRAFANA_POSTGRES_RO_PASSWORD}
+
+  # AWS 쪽 지표·로그 조회 (AWS 대시보드). 읽기 전용 IAM 키로 인터넷을 거쳐 CloudWatch API를 부른다.
+  # 처음엔 Grafana 화면에서 추가했던 것을 모니터링 VM 이중화를 위해 파일로 옮겼다. name·uid는 기존 값 그대로
+  - name: cloudwatch
+    uid: dg45o0tzv4rnke
+    type: cloudwatch
+    access: proxy
+    editable: false
+    jsonData:
+      authType: keys
+      defaultRegion: ap-northeast-2
+    secureJsonData:
+      # grafana.env의 환경변수
+      accessKey: ${GRAFANA_CLOUDWATCH_ACCESS_KEY_ID}
+      secretKey: ${GRAFANA_CLOUDWATCH_SECRET_ACCESS_KEY}
