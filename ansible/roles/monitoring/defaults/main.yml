@@ -72,8 +72,9 @@ grafana_external_url: "http://{{ monitoring_vip_floating_ip | default(ansible_ho
 # keepalived VIP (tasks/keepalived.yml). monitoring_vip를 지정한 경우에만 설치한다 (inventory/group_vars/monitoring)
 # 이 VM에서 VIP를 붙일 네트워크 인터페이스
 monitoring_vrrp_interface: "{{ ansible_default_ipv4.interface }}"
-# VRRP 그룹 번호. 두 VM이 같은 값을 쓴다. K8s API VIP(51)와 겹치지 않게 한다
-monitoring_vrrp_router_id: 52
+# VRRP 그룹 번호. 두 VM이 같은 값을 쓴다. 같은 ops-net의 다른 VIP와 겹치지 않게 한다
+# (K8s API VIP 51, Vault VIP 52: group_vars/vault의 hashicorp_vault_vrrp_id)
+monitoring_vrrp_router_id: 53
 monitoring_vip_prefix: 24
 
 # PostgreSQL 데이터소스(grafana_ro)의 uid. files/grafana/provisioning/datasources/datasources.yml에 고정돼 있다.
