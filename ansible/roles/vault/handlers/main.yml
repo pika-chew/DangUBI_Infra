@@ -14,3 +14,8 @@
   ansible.builtin.systemd:
     name: vault
     state: reloaded
+
+- name: Reload Vault Keepalived
+  ansible.builtin.systemd:
+    name: keepalived
+    state: reloaded

@@ -21,6 +21,11 @@ locals {
       fixed_ip    = "172.16.10.203"
       mac_address = "fa:16:3e:76:8f:70"
     }
+    "vault-vip" = {
+      subnet_name = "ops-subnet"
+      fixed_ip    = "172.16.20.33"
+      mac_address = null
+    }
     "observability-vip" = {
       subnet_name = "ops-subnet"
       fixed_ip    = "172.16.20.25"

@@ -13,9 +13,10 @@ locals {
       security_group = "sg-jenkins"
     }
     vault = {
-      fixed_ip       = "172.16.20.30"
-      mac_address    = "fa:16:3e:a5:f5:d2"
-      security_group = "sg-vault"
+      fixed_ip          = "172.16.20.30"
+      mac_address       = "fa:16:3e:a5:f5:d2"
+      security_group    = "sg-vault"
+      allowed_addresses = [local.vip_ports["vault-vip"].fixed_ip]
     }
     "observability-2-port" = {
       fixed_ip          = "172.16.20.21"
@@ -24,14 +25,16 @@ locals {
       allowed_addresses = [local.vip_ports["observability-vip"].fixed_ip]
     }
     "vault-2-port" = {
-      fixed_ip       = "172.16.20.31"
-      mac_address    = null
-      security_group = "sg-vault"
+      fixed_ip          = "172.16.20.31"
+      mac_address       = null
+      security_group    = "sg-vault"
+      allowed_addresses = [local.vip_ports["vault-vip"].fixed_ip]
     }
     "vault-3-port" = {
-      fixed_ip       = "172.16.20.32"
-      mac_address    = null
-      security_group = "sg-vault"
+      fixed_ip          = "172.16.20.32"
+      mac_address       = null
+      security_group    = "sg-vault"
+      allowed_addresses = [local.vip_ports["vault-vip"].fixed_ip]
     }
   }
 

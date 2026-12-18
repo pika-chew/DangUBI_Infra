@@ -90,35 +90,53 @@
 
 # ---------- TLS: 부트스트랩 CA + 서버 인증서 ----------
 # CA 개인키는 root만 읽는다. Vault 프로세스에는 필요 없음
-- name: Generate Vault CA private key
-  community.crypto.openssl_privatekey:
-    path: "{{ hashicorp_vault_tls_ca_key }}"
-    owner: root
-    group: root
-    mode: '0600'
+- name: Bootstrap the Vault CA on its existing host
+  when: inventory_hostname == hashicorp_vault_ca_host
+  block:
+    - name: Generate Vault CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ hashicorp_vault_tls_ca_key }}"
+        owner: root
+        group: root
+        mode: '0600'
 
-- name: Create Vault CA CSR
-  community.crypto.openssl_csr_pipe:
-    privatekey_path: "{{ hashicorp_vault_tls_ca_key }}"
-    common_name: "{{ hashicorp_vault_cluster_name }} CA"
-    use_common_name_for_san: false
-    basic_constraints: ["CA:TRUE"]
-    basic_constraints_critical: true
-    key_usage: [keyCertSign, cRLSign]
-    key_usage_critical: true
-  register: hashicorp_vault_ca_csr
-  changed_when: false
+    - name: Create Vault CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ hashicorp_vault_tls_ca_key }}"
+        common_name: "{{ hashicorp_vault_cluster_name }} CA"
+        use_common_name_for_san: false
+        basic_constraints: ["CA:TRUE"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+      register: hashicorp_vault_ca_csr
+      changed_when: false
 
-- name: Issue self-signed Vault CA certificate
-  community.crypto.x509_certificate:
-    path: "{{ hashicorp_vault_tls_ca_cert }}"
-    csr_content: "{{ hashicorp_vault_ca_csr.csr }}"
-    privatekey_path: "{{ hashicorp_vault_tls_ca_key }}"
-    provider: selfsigned
-    selfsigned_not_after: "{{ hashicorp_vault_tls_ca_not_after }}"
+    - name: Issue self-signed Vault CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ hashicorp_vault_tls_ca_cert }}"
+        csr_content: "{{ hashicorp_vault_ca_csr.csr }}"
+        privatekey_path: "{{ hashicorp_vault_tls_ca_key }}"
+        provider: selfsigned
+        selfsigned_not_after: "{{ hashicorp_vault_tls_ca_not_after }}"
+        owner: root
+        group: vault
+        mode: '0644'
+
+- name: Read the shared Vault CA certificate
+  ansible.builtin.slurp:
+    src: "{{ hashicorp_vault_tls_ca_cert }}"
+  delegate_to: "{{ hashicorp_vault_ca_host }}"
+  register: hashicorp_vault_shared_ca
+
+- name: Install the shared Vault CA certificate on replicas
+  ansible.builtin.copy:
+    content: "{{ hashicorp_vault_shared_ca.content | b64decode }}"
+    dest: "{{ hashicorp_vault_tls_ca_cert }}"
     owner: root
     group: vault
     mode: '0644'
+  when: inventory_hostname != hashicorp_vault_ca_host
 
 - name: Generate Vault server private key
   community.crypto.openssl_privatekey:
@@ -143,15 +161,32 @@
   changed_when: false
 
 # SAN이 바뀌면 CSR 내용이 달라져 인증서를 다시 발급한다
-- name: Issue Vault server certificate
-  community.crypto.x509_certificate:
+- name: Check for an existing Vault server certificate
+  ansible.builtin.stat:
     path: "{{ hashicorp_vault_tls_cert }}"
+  register: hashicorp_vault_cert_stat
+
+- name: Read the existing Vault server certificate
+  ansible.builtin.slurp:
+    src: "{{ hashicorp_vault_tls_cert }}"
+  when: hashicorp_vault_cert_stat.stat.exists
+  register: hashicorp_vault_existing_cert
+
+- name: Sign Vault server certificate on the CA host
+  community.crypto.x509_certificate_pipe:
+    content: "{{ hashicorp_vault_existing_cert.content | default('') | b64decode or omit }}"
     csr_content: "{{ hashicorp_vault_server_csr.csr }}"
-    privatekey_path: "{{ hashicorp_vault_tls_key }}"
     provider: ownca
     ownca_path: "{{ hashicorp_vault_tls_ca_cert }}"
     ownca_privatekey_path: "{{ hashicorp_vault_tls_ca_key }}"
     ownca_not_after: "{{ hashicorp_vault_tls_cert_not_after }}"
+  delegate_to: "{{ hashicorp_vault_ca_host }}"
+  register: hashicorp_vault_signed_cert
+
+- name: Install Vault server certificate
+  ansible.builtin.copy:
+    content: "{{ hashicorp_vault_signed_cert.certificate }}"
+    dest: "{{ hashicorp_vault_tls_cert }}"
     owner: root
     group: vault
     mode: '0644'
@@ -253,6 +288,10 @@
     dest: "{{ hashicorp_vault_ca_fetch_dest }}"
     flat: true
   when: hashicorp_vault_ca_fetch_dest | length > 0
+
+- name: Configure Vault VIP failover
+  ansible.builtin.include_tasks: keepalived.yml
+  when: hashicorp_vault_vip is defined
 
 # ---------- Raft 스냅샷 백업 ----------
 # 백업만 다시 배포할 때: --tags vault_backup

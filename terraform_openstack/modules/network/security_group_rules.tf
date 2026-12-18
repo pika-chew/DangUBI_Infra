@@ -215,6 +215,10 @@ locals {
       }
     }
     "sg-vault" = {
+      "ingress-vrrp-peers" = {
+        protocol     = "112"
+        remote_group = "sg-vault"
+      }
       "ingress-8200-external" = {
         protocol         = "tcp"
         port             = 8200

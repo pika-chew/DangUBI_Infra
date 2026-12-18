@@ -8,6 +8,12 @@ disable_mlock = true
 storage "raft" {
   path    = "{{ hashicorp_vault_data_dir }}"
   node_id = "{{ inventory_hostname }}"
+{% for peer in groups['vault'] | default([]) if peer != inventory_hostname %}
+  retry_join {
+    leader_api_addr     = "https://{{ hostvars[peer].hashicorp_vault_private_ip }}:{{ hashicorp_vault_api_port }}"
+    leader_ca_cert_file = "{{ hashicorp_vault_tls_ca_cert }}"
+  }
+{% endfor %}
 }
 
 listener "tcp" {

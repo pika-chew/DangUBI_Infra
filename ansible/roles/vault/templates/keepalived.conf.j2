@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+global_defs {
+  enable_script_security
+}
+
+vrrp_script chk_vault_active {
+  script "/usr/bin/curl -fs --max-time 1 -o /dev/null --cacert {{ hashicorp_vault_tls_ca_cert }} https://127.0.0.1:{{ hashicorp_vault_api_port }}/v1/sys/health"
+  user root
+  interval 2
+  fall 2
+  rise 2
+  init_fail
+}
+
+vrrp_instance VAULT_VIP {
+  state BACKUP
+  nopreempt
+  interface {{ ansible_facts.default_ipv4.interface }}
+  virtual_router_id {{ hashicorp_vault_vrrp_id }}
+  priority 100
+  unicast_src_ip {{ hashicorp_vault_private_ip }}
+  unicast_peer {
+{% for peer in groups['vault'] if peer != inventory_hostname %}
+    {{ hostvars[peer].hashicorp_vault_private_ip }}
+{% endfor %}
+  }
+  virtual_ipaddress {
+    {{ hashicorp_vault_vip }}/{{ hashicorp_vault_vip_prefix }}
+  }
+  track_script {
+    chk_vault_active
+  }
+}

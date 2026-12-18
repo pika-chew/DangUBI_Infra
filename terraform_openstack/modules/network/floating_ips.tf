@@ -24,6 +24,7 @@ locals {
     "10.20.0.142" = "observability-vip"
     "10.20.0.171" = "vault-2-port"
     "10.20.0.172" = "vault-3-port"
+    "10.20.0.173" = "vault-vip"
   })
 
   floating_ip_target_ports = merge(
