@@ -168,6 +168,16 @@ locals {
         port         = 9090
         remote_group = "sg-vault"
       }
+      "ingress-prometheus-obs-peers" = {
+        protocol     = "tcp"
+        port         = 9090
+        remote_group = "sg-obs"
+      }
+      "ingress-loki-obs-peers" = {
+        protocol     = "tcp"
+        port         = 3100
+        remote_group = "sg-obs"
+      }
       "ingress-alertmanager-external" = {
         protocol         = "tcp"
         port             = 9093
