@@ -34,8 +34,17 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
+      # 클러스터: 상대 VM의 Alertmanager와 알림 기록(nflog)·silence를 주고받는다.
+      # 컨테이너 IP는 밖에서 닿지 않으므로 VM 사설 IP를 상대에게 알린다
+      - --cluster.listen-address=0.0.0.0:{{ alertmanager_cluster_port }}
+      - --cluster.advertise-address={{ monitoring_private_ip }}:{{ alertmanager_cluster_port }}
+{% for ip in monitoring_peer_ips %}
+      - --cluster.peer={{ ip }}:{{ alertmanager_cluster_port }}
+{% endfor %}
     ports:
       - "{{ alertmanager_port }}:9093"
+      - "{{ alertmanager_cluster_port }}:{{ alertmanager_cluster_port }}/tcp"
+      - "{{ alertmanager_cluster_port }}:{{ alertmanager_cluster_port }}/udp"
     volumes:
       - {{ monitoring_dir }}/alertmanager:/etc/alertmanager:ro
       - {{ monitoring_data_dir }}/alertmanager:/alertmanager

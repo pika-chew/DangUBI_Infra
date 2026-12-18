@@ -1,5 +1,11 @@
 ---
 # Docker Compose로 Prometheus, Loki, Alertmanager, Grafana 배포 (Docker는 docker role에서 설치)
+- name: Verify monitoring private IP is set
+  ansible.builtin.assert:
+    that:
+      - monitoring_private_ip is defined
+    fail_msg: "monitoring_private_ip(이 VM의 사설 IP)를 inventory/hosts.yml에 호스트별로 지정하세요."
+
 - name: Verify Grafana admin password is set
   ansible.builtin.assert:
     that:

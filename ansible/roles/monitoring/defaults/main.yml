@@ -49,6 +49,17 @@ monitoring_openstack_exporter_enabled: true
 # false면 AI 분석 에이전트·Holmes·LiteLLM을 띄우지 않는다
 monitoring_aiops_enabled: true
 
+# 이 VM의 사설 IP(monitoring_private_ip)는 inventory/hosts.yml에서 호스트별로,
+# 상대 VM 사설 IP 목록(monitoring_peer_ips)은 inventory/group_vars/monitoring에서 계산한다 (alloy 롤도 같이 쓴다)
+
+# Alertmanager 클러스터(gossip) 포트. 두 VM의 Alertmanager가 알림 기록·silence를 주고받아
+# 같은 알림을 한 번만 보낸다. 보안 그룹 sg-obs끼리 TCP·UDP로 열려 있어야 한다
+alertmanager_cluster_port: 9094
+
+# Prometheus가 늦게 도착한 샘플을 받아 주는 시간. VM이 죽었다 살아나면 Alloy가 WAL(최대 8시간)에 쌓아 둔
+# 지난 데이터를 다시 보내는데, 그 사이 Prometheus 자기 수집이 시간을 앞으로 당겨 놓아 기본값(0)이면 거부된다
+prometheus_out_of_order_time_window: 8h
+
 # 모든 텔레메트리에 붙이는 공통 라벨
 monitoring_env: private
 monitoring_cluster: observability-vm
