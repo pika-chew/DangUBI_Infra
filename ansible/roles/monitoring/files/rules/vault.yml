@@ -1,6 +1,8 @@
 # HashiCorp Vault 알림. Raft 3노드(vault-vm, vault-2, vault-3) 중 1대가 active, 2대가 standby다.
 # 메트릭은 각 노드의 Alloy가 메트릭 전용 listener(127.0.0.1:8210)에서 수집한다.
-# 라벨: instance = 노드 이름(vault-vm, vault-2, vault-3), cluster = 노드 이름(노드마다 따로 둔다)
+# 라벨: instance = 노드 이름(vault-vm, vault-2, vault-3)
+# Vault가 내는 메트릭에는 Vault 자체의 cluster="dangubi-vault" 라벨이 붙어 Alloy의 cluster(노드 이름)를 덮어쓴다.
+# 그래서 노드별 Loki 조회는 cluster 대신 instance 값(= 노드의 alloy_cluster)을 쓴다
 #
 # 노드 1대의 문제(warning)와 클러스터 전체의 문제(critical)를 나눈다.
 # 노드 1대가 sealed여도 나머지 2대로 서비스는 계속되지만, 그 사이 1대만 더 죽으면 과반(2)을 잃는다.
@@ -60,7 +62,7 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.instance }}의 Vault가 sealed 상태이거나 응답하지 않음. 나머지 노드로 서비스 중이나 장애 허용치가 줄어듦. vault status 확인 후 unseal 필요"
-          log_query: '{cluster="{{ $labels.cluster }}", unit="vault.service"}'
+          log_query: '{cluster="{{ $labels.instance }}", unit="vault.service"}'
 
       # Vault는 audit 로그를 하나도 쓰지 못하면 모든 요청을 거부한다(감사 기록 없이 비밀값을 내주지 않음).
       # 이때 Vault는 살아 있고 unsealed라 up은 1로 남아 위 알림으로는 잡히지 않는다.
@@ -72,7 +74,7 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.instance }} Vault audit 로그 기록 실패. 모든 요청이 거부될 수 있음 (/var/log/vault 디스크·권한 확인)"
-          log_query: '{cluster="{{ $labels.cluster }}", unit="vault.service"}'
+          log_query: '{cluster="{{ $labels.instance }}", unit="vault.service"}'
 
       # ---------- 백업 ----------
 
