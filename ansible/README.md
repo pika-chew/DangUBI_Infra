@@ -58,15 +58,21 @@ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
 
 ## Observability setup
 
-모니터링 VM(`observability-vm`)에 관측 백엔드를 구축합니다.
+모니터링 VM 두 대(active-standby)에 같은 관측 백엔드를 구축합니다.
 
-- 주소: Floating IP `10.20.0.140` / 사설 IP `172.16.20.20`
-- Ansible은 Floating IP로 접속 (`inventory/hosts.yml`의 `monitoring` 그룹)
+| VM | 컴퓨트 | Floating IP | 사설 IP |
+|---|---|---|---|
+| `observability-vm` | cmp1 | `10.20.0.140` | `172.16.20.20` |
+| `observability-2` | cmp2 | `10.20.0.141` | `172.16.20.21` |
+| Grafana VIP (keepalived) | - | `10.20.0.142` | `172.16.20.25` |
+
+- Ansible은 Floating IP로 접속 (`inventory/hosts.yml`의 `monitoring` 그룹, 두 VM 모두 같은 role)
 - 저장소 데이터는 Cinder 볼륨 없이 인스턴스 루트 디스크(120GB)에 저장
 
 ```bash
 # 최초 1회: jenkins-vm에서 SSH 접속해 host key 등록, sudo 확인
 ssh ubuntu@10.20.0.140 'sudo -n true && echo sudo-ok'
+ssh ubuntu@10.20.0.141 'sudo -n true && echo sudo-ok'
 
 ansible monitoring -m ping
 ansible-playbook playbooks/monitoring-docker.yml
@@ -88,23 +94,34 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 | 서비스 | 포트 | 데이터 경로 |
 |---|---|---|
 | Prometheus | 9090 | `/var/lib/monitoring/prometheus` |
-| Alertmanager | 9093 | `/var/lib/monitoring/alertmanager` |
+| Alertmanager | 9093 (클러스터 9094 tcp/udp) | `/var/lib/monitoring/alertmanager` |
 | Grafana | 3000 | `/var/lib/monitoring/grafana` |
 
 - 이미지 버전, 포트, 보관 기간(30일 / 40GB), MTU: `roles/monitoring/defaults/main.yml`
 - 알림 규칙: `roles/monitoring/files/rules/` (Jinja 렌더링 없이 복사)
-  - `base.yml`: Watchdog, TargetDown
+  - `base.yml`: Watchdog, TargetDown, Alertmanager 클러스터 멤버 부족, openstack-exporter 수집 끊김(VIP 보유 VM 기준)
   - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
   - `sync.yml`: 연결 후보 차량 소진, 가입 이벤트 유실 의심(Cognito에만 있는 사용자), 가입 대조 3시간 이상 실패. data-pipeline 채널
   - `vault.yml`: Raft 3노드 기준. 클러스터(active 노드 없음 critical, 장애 허용치 0·leader 잦은 전환 warning), 노드(sealed 또는 응답 없음 warning, audit 기록 실패 critical), 스냅샷 백업 26시간 이상 실패·메트릭 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
-- Grafana 데이터소스(Prometheus, Alertmanager): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
+- Grafana 데이터소스(Prometheus, Loki, Alertmanager, PostgreSQL, CloudWatch): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
+- Grafana 대시보드: `provisioning/dashboards/json/<폴더>/<uid>.json`. 화면에서 고친 뒤 `scripts/grafana-export.py`로 내보내 커밋
+- Grafana 일반 계정: Grafana API로 생성(`tasks/grafana_users.yml`), 비밀번호는 Ansible Vault
 - Prometheus는 `--web.enable-remote-write-receiver`로 Alloy의 remote_write를 받음
 - Alertmanager는 모든 알림을 Slack으로 보낸다(해결 알림 포함). Watchdog만 `null`로 버리며, 이후 외부 하트비트로 연결
 - Alertmanager 설정 검사: 모니터링 VM에서 `docker exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml`
 - 설정 파일이 바뀌면 해당 컨테이너만 재시작(handler)
 - Grafana 관리자 비밀번호는 Grafana DB가 처음 만들어질 때만 적용됨
+
+### 이중화 (active-standby)
+
+- 데이터: Alloy가 두 VM의 고정 IP로 같은 데이터를 보낸다. 한 대가 멈춘 동안의 메트릭은 Alloy WAL(약 8시간)에 쌓였다가 복구 후 다시 전송된다 (`prometheus_out_of_order_time_window: 8h`). 로그는 다시 보내지지 않는다
+- 알림: 두 Alertmanager가 9094로 클러스터를 이루고, 두 Prometheus가 두 Alertmanager에 모두 보낸다. Slack에는 한 번만 간다
+- Grafana: keepalived VIP `10.20.0.142:3000`으로 접속. unicast VRRP, router id 53(K8s API 51, Vault 52), `nopreempt`. Grafana `/api/health`가 30초 실패하면 VIP가 넘어간다
+- openstack-exporter: VIP를 가진 VM에서만 실행(compose profile `vip`, keepalived notify 스크립트 `/usr/local/bin/monitoring-vip-notify`)
+- VIP를 원래 VM으로 되돌릴 때: 현재 VIP를 가진 VM에서 `sudo systemctl restart keepalived`
+- 설정: `group_vars/monitoring/vars.yml`(`monitoring_vip`, 상대 VM 주소 계산), `roles/monitoring/tasks/keepalived.yml`
 
 ### Alloy
 
@@ -112,10 +129,10 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 
 | 그룹 | 호스트 | `cluster` 라벨 | 전송 주소 (메트릭 9090 / 로그 3100) | 수집 로그 |
 |---|---|---|---|---|
-| `monitoring` | observability-vm | `observability-vm` | `localhost` | journald: docker·alloy·ssh, 컨테이너 5개 |
-| `openstack_nodes` | os-ctl1~3, os-cmp1~2 | `openstack` | `10.20.0.140` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
-| `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
-| `vault` | vault-vm, vault-2, vault-3 | 노드 이름 (`vault-vm`·`vault-2`·`vault-3`) | `172.16.20.20` (사설 IP) | journald: vault·vault-backup·keepalived·alloy·ssh |
+| `monitoring` | observability-vm, observability-2 | VM 이름 | `localhost` + 상대 VM 사설 IP | journald: docker·alloy·ssh·keepalived, 컨테이너 |
+| `openstack_nodes` | os-ctl1~3, os-cmp1~2 | `openstack` | `10.20.0.140`, `10.20.0.141` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
+| `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20`, `172.16.20.21` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
+| `vault` | vault-vm, vault-2, vault-3 | 노드 이름 (`vault-vm`·`vault-2`·`vault-3`) | `172.16.20.20`, `172.16.20.21` (사설 IP) | journald: vault·vault-backup·keepalived·alloy·ssh |
 
 ```bash
 # 최초 1회: jenkins-vm의 SSH 키를 물리 노드에 등록
@@ -164,9 +181,9 @@ kolla-ansible deploy -i multinode -t prometheus --ask-become-pass
 kolla-ansible reconfigure -i multinode -t rabbitmq --ask-become-pass   # RabbitMQ 재시작 주의
 ```
 
-### openstack-exporter (observability-vm)
+### openstack-exporter (모니터링 VM)
 
-OpenStack API 상태와 VM·자원 현황(`job="openstack"`)은 observability-vm의 `openstack-exporter` 컨테이너(monitoring role)가 수집합니다. ctl 노드에서 돌리면 ctl 장애 시연 때 exporter도 같이 죽기 때문입니다.
+OpenStack API 상태와 VM·자원 현황(`job="openstack"`)은 모니터링 VM의 `openstack-exporter` 컨테이너(monitoring role)가 수집합니다. ctl 노드에서 돌리면 ctl 장애 시연 때 exporter도 같이 죽기 때문입니다. OpenStack API 부하를 늘리지 않도록 VIP를 가진 VM에서만 실행합니다.
 
 - API 주소: Kolla 내부 VIP `http://10.10.0.10:5000/v3`, 서비스 카탈로그도 internal 엔드포인트 사용
 - 계정: admin (placement 자원과 전체 프로젝트 VM 상태에 필요). 비밀번호는 `vault_openstack_exporter_password`
