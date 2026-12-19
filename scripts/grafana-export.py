@@ -6,7 +6,7 @@
 
 사용 (모니터링 VM에 접근할 수 있는 곳, 예: jenkins-vm):
   GRAFANA_PASSWORD='<admin 비밀번호>' python3 scripts/grafana-export.py \
-      http://10.20.0.140:3000 ansible/roles/monitoring/files/grafana/provisioning/dashboards/json
+      http://10.20.0.142:3000 ansible/roles/monitoring/files/grafana/provisioning/dashboards/json
 
 표준 라이브러리만 쓴다. 비밀번호는 환경변수로만 받는다 (셸 기록에 남지 않게 하려면 read -s로 넣는다).
 """
