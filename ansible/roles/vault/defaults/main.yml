@@ -3,7 +3,8 @@
 
 # 비워두면 APT 저장소 최신 버전 설치. 고정하려면 APT 버전 문자열 전체를 지정 (예: "1.20.4-1")
 # 설치 후 패키지를 hold하므로 apt upgrade로 올라가지 않는다. 업그레이드는 이 값을 바꿔서 진행
-hashicorp_vault_version: ""
+# Raft 노드는 같은 버전이어야 하므로 기존 vault-vm(2.2.2)에 맞춰 고정
+hashicorp_vault_version: "2.2.2-1"
 
 # API·클러스터 통신 주소. 다른 노드(K8s 등)가 접근할 사설 IP (inventory/group_vars에서 지정)
 # hashicorp_vault_private_ip: 172.16.20.30

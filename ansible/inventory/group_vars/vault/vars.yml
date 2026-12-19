@@ -18,7 +18,7 @@ alloy_remote_write_urls:
 alloy_loki_urls:
   - http://172.16.20.20:3100/loki/api/v1/push
   - http://172.16.20.21:3100/loki/api/v1/push
-alloy_journal_units: [vault.service, vault-backup.service, alloy.service, ssh.service]
+alloy_journal_units: [vault.service, vault-backup.service, keepalived.service, alloy.service, ssh.service]
 
 # 백업 스크립트가 쓰는 성공 시각 메트릭(.prom)을 호스트 메트릭과 함께 보낸다
 # roles/vault의 hashicorp_vault_backup_textfile_dir와 같은 값
