@@ -103,7 +103,7 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
   - `node.yml`: 노드 디스크·메모리, Alloy 데이터 끊김 (물리 노드 + K8s 노드 공통), 물리 노드 무선 업링크(끊김·끊김 반복·2.4GHz 연결·신호 약함)
   - `kubernetes.yml`: 노드 NotReady, Pod·Deployment·Job 상태, etcd, API 서버, CoreDNS
   - `sync.yml`: 연결 후보 차량 소진, 가입 이벤트 유실 의심(Cognito에만 있는 사용자), 가입 대조 3시간 이상 실패. data-pipeline 채널
-  - `vault.yml`: Vault sealed 또는 응답 없음, audit 기록 실패, 스냅샷 백업 26시간 이상 실패·메트릭 없음
+  - `vault.yml`: Raft 3노드 기준. 클러스터(active 노드 없음 critical, 장애 허용치 0·leader 잦은 전환 warning), 노드(sealed 또는 응답 없음 warning, audit 기록 실패 critical), 스냅샷 백업 26시간 이상 실패·메트릭 없음
   - 배포 전 문법 검사: `promtool check rules` (prom/prometheus 이미지에 포함)
 - Grafana 데이터소스(Prometheus, Loki, Alertmanager, PostgreSQL, CloudWatch): `roles/monitoring/files/grafana/provisioning/` 로 자동 등록
 - Grafana 대시보드: `provisioning/dashboards/json/<폴더>/<uid>.json`. 화면에서 고친 뒤 `scripts/grafana-export.py`로 내보내 커밋
@@ -125,14 +125,14 @@ ansible-playbook playbooks/monitoring.yml --ask-vault-pass
 
 ### Alloy
 
-모니터링 VM(자기 감시), OpenStack 물리 노드, 단독 VM(jenkins-vm, vault-vm)에 Alloy를 설치합니다.
+모니터링 VM(자기 감시), OpenStack 물리 노드, 단독 VM(jenkins-vm, vault-vm·vault-2·vault-3)에 Alloy를 설치합니다.
 
 | 그룹 | 호스트 | `cluster` 라벨 | 전송 주소 (메트릭 9090 / 로그 3100) | 수집 로그 |
 |---|---|---|---|---|
 | `monitoring` | observability-vm, observability-2 | VM 이름 | `localhost` + 상대 VM 사설 IP | journald: docker·alloy·ssh·keepalived, 컨테이너 |
 | `openstack_nodes` | os-ctl1~3, os-cmp1~2 | `openstack` | `10.20.0.140`, `10.20.0.141` (같은 내부망이라 직접 전송) | Kolla 서비스 로그 파일, journald: NetworkManager·wpa_supplicant |
 | `jenkins` | jenkins-vm | `jenkins-vm` | `172.16.20.20`, `172.16.20.21` (사설 IP) | journald: docker·alloy·ssh, jenkins 컨테이너 |
-| `vault` | vault-vm | `vault-vm` | `172.16.20.20`, `172.16.20.21` (사설 IP) | journald: vault·vault-backup·alloy·ssh |
+| `vault` | vault-vm, vault-2, vault-3 | 노드 이름 (`vault-vm`·`vault-2`·`vault-3`) | `172.16.20.20`, `172.16.20.21` (사설 IP) | journald: vault·vault-backup·keepalived·alloy·ssh |
 
 ```bash
 # 최초 1회: jenkins-vm의 SSH 키를 물리 노드에 등록
@@ -155,7 +155,8 @@ ansible-playbook playbooks/alloy.yml --limit jenkins,vault
 - 네트워크 메트릭에서 가상 인터페이스(docker veth, OpenStack tap/qvo/qvb/qbr) 제외: `alloy_netdev_device_exclude`
 - 디버깅 UI: `127.0.0.1:12345` (외부 미노출, `ssh -L 12345:localhost:12345`로 접속)
 - `instance` 라벨은 기본이 OS 호스트명. VM 이름과 다르면 `alloy_instance`로 지정 (vault-vm)
-- 단독 VM의 서비스 메트릭: vault-vm은 Vault `/v1/sys/metrics`, jenkins-vm은 Prometheus 플러그인 `/prometheus/` (`alloy_scrape_jobs`)
+- 단독 VM의 서비스 메트릭: vault 노드는 Vault `/v1/sys/metrics`, jenkins-vm은 Prometheus 플러그인 `/prometheus/` (`alloy_scrape_jobs`)
+  - Vault 메트릭에는 Vault가 붙인 `cluster="dangubi-vault"`가 남아 노드 이름 라벨을 덮어쓴다. Vault 메트릭에서 노드를 구분할 때는 `instance`를 쓴다 (호스트 메트릭·로그의 `cluster`는 노드 이름)
   - Jenkins 플러그인은 누적 값(카운터) 이름 끝에 `_total`을 붙임. 예: `default_jenkins_builds_success_build_count_total`, `default_jenkins_builds_total_build_count_total`
   - Vault audit 로그는 Alloy가 `detected_level`을 직접 붙임 (`error` 값이 없으면 info, 있으면 warn). JSON의 `error` 필드 이름 때문에 Loki가 error로 잘못 분류하는 것을 막기 위함
 - 로그: `alloy_loki_urls`(목록)를 지정한 그룹만 수집, 목록의 모든 주소로 전송. 라벨 `env`·`cluster`·`node`
@@ -236,7 +237,21 @@ Vault는 `vault-vm`, `vault-2`, `vault-3`에서 Raft를 사용합니다. 데이�
 1. Terraform으로 Vault VIP 네트워크를 적용하고 기존 Vault의 Raft 스냅샷을 확인합니다.
 2. `ansible-playbook playbooks/vault.yml --limit vault-2`를 실행합니다. 기존 클러스터의 키로 unseal하고, 리더에서 `vault operator raft list-peers`로 합류를 확인합니다. `vault-3`도 같은 순서로 합류시킵니다. 복제본에서 `vault operator init`을 실행하면 별도 클러스터가 생깁니다.
 3. 두 복제본이 unseal되어 투표 멤버로 동작하는 것을 확인한 뒤 `--limit vault-vm`으로 기존 노드를 갱신하고 다시 unseal합니다.
-4. 기존 CA로 두 VIP의 `/v1/sys/health`를 조회해 active 응답(HTTP 200)을 확인한 후 클라이언트 주소를 전환합니다.
+4. 기존 CA로 두 VIP 주소(172.16.20.33, 10.20.0.173)의 `/v1/sys/health`를 조회해 active 응답(HTTP 200)을 확인한 후 클라이언트 주소를 전환합니다.
+   - 사설 VIP는 sg-vault가 허용한 출발지(k8s 노드, vault 노드)에서만 열린다. jenkins-vm에서는 FIP(10.20.0.173)로 확인한다
+
+새 노드를 추가할 때 주의할 점 (2026-12-19 3노드 확장 때 확인)
+
+- 새 VM에는 OpenStack 키페어 `pika1-key`만 들어간다. jenkins-vm의 키(`~/.ssh/id_ed25519.pub`)는 `pika1-key` 개인키로 접속해 `authorized_keys`에 추가하고, jenkins-vm의 `known_hosts`에도 등록한 뒤 플레이북을 실행한다
+- 복제본에서는 `vault operator init`을 실행하지 않는다. unseal하면 `retry_join`으로 기존 클러스터에 붙는다
+- `--limit` 없이 실행하면 vault-vm부터 재시작되므로 노드별로 나눠 실행한다
+
+### VIP (keepalived)
+
+- keepalived가 `/v1/sys/health`가 200(active)인 노드에만 VIP 172.16.20.33을 붙인다. standby(429)·sealed(503) 노드는 FAULT 상태로 VIP를 가져가지 않는다
+- VRRP는 unicast(피어 사설 IP), `virtual_router_id 52`(k8s API 51, 모니터링 53). `nopreempt`라 재시작한 노드가 돌아와도 VIP를 다시 가져가지 않는다
+- VIP 위치 확인: 각 노드에서 `ip -4 a | grep 172.16.20.33`
+- failover 시험: active 노드에서 `sudo systemctl restart vault` → VIP가 새 leader로 이동 → 재시작한 노드 unseal 후 `vault operator raft list-peers`에서 follower 확인
 
 `vault.yml`: APT로 Vault 설치 후 패키지 hold, TLS 인증서 발급, `/etc/vault.d/vault.hcl` 생성, 서비스 실행 후 `/v1/sys/health`로 상태 확인
 
@@ -257,9 +272,12 @@ Vault는 `vault-vm`, `vault-2`, `vault-3`에서 Raft를 사용합니다. 데이�
 기존 `vault-vm`의 CA로 각 노드의 서버 인증서를 서명합니다. 복제본에는 CA 인증서만 배포합니다.
 
 - CA 인증서: `/opt/vault/tls/vault-ca.crt` (플레이북이 jenkins-vm의 `~/.vault/dangubi-vault-ca.crt`로 복사)
-- 서버 인증서 SAN: 사설 IP, `127.0.0.1`, `localhost`, 호스트명 + `hashicorp_vault_tls_extra_sans`(Floating IP)
+- 서버 인증서 SAN: 사설 IP, `127.0.0.1`, `localhost`, 호스트명 + `hashicorp_vault_tls_extra_sans`(노드 Floating IP, VIP 172.16.20.33, VIP Floating IP 10.20.0.173). 어느 노드가 active여도 VIP로 검증을 통과한다
+- CA 개인키는 `hashicorp_vault_ca_host`(vault-vm)에만 있다. 복제본 인증서는 플레이북이 vault-vm에 위임해 서명한다
 - 클라이언트는 `VAULT_CACERT`(또는 각 도구의 CA 옵션)에 CA 인증서를 지정해 검증
-- vault-vm 셸에는 `/etc/profile.d/vault.sh`로 `VAULT_ADDR`, `VAULT_CACERT`가 설정되어 있음
+- 각 노드 셸에는 `/etc/profile.d/vault.sh`로 `VAULT_ADDR`(127.0.0.1), `VAULT_CACERT`가 설정되어 있음
+  - `VAULT_CACERT`는 누구나 읽을 수 있는 시스템 신뢰 사본(`/usr/local/share/ca-certificates/dangubi-vault-ca.crt`)을 가리킨다. `/opt/vault/tls`는 vault 그룹 전용(0750)이라 일반 계정이 읽지 못한다
+  - 배포 전에 열어 둔 셸은 예전 값을 쓰므로 다시 접속하거나 `source /etc/profile.d/vault.sh`
 
 ### 초기화와 unseal (수동)
 
@@ -278,12 +296,14 @@ vault status                      # Sealed false
 
 - unseal key는 팀원에게 나눠 보관하고, Git·Slack·Ansible Vault 파일에 함께 두지 않는다
 - root token은 초기 설정(인증 방식·정책 생성) 후 `vault token revoke`로 폐기하고, 필요할 때 `vault operator generate-root`로 다시 발급
-- VM 재부팅이나 서비스 재시작 뒤에는 `vault operator unseal`을 다시 실행해야 함 (잊으면 `VaultSealedOrDown` 알림)
+- 초기화는 클러스터 전체에 한 번뿐이다. vault-2·vault-3는 같은 키로 unseal만 한다
+- VM 재부팅이나 서비스 재시작 뒤에는 **그 노드에서** `vault operator unseal`을 다시 실행해야 함 (잊으면 `VaultSealedOrDown` 알림). unseal 상태는 노드마다 메모리에만 있다
+- sealed 노드도 메트릭 엔드포인트는 응답해 `up`은 1이다. `vault_core_active` 같은 core 지표는 unseal된 노드만 낸다
 
 ### 메트릭
 
 - 메트릭 전용 listener `127.0.0.1:8210`에서 `/v1/sys/metrics`를 토큰 없이 허용 (외부 8200 listener는 그대로 토큰 필요)
-- 같은 VM의 Alloy가 수집. 인증서 검증을 위해 role이 Vault CA를 시스템 신뢰 목록에 등록
+- 노드마다 같은 VM의 Alloy가 수집. 인증서 검증을 위해 role이 Vault CA를 시스템 신뢰 목록에 등록
 - listener를 바꾸면 Vault가 재시작되므로 **배포 후 unseal 필요**
 
 ### audit 로그 (수동 1회)
@@ -302,6 +322,8 @@ vault audit list
 - **audit 파일에 쓰지 못하면 Vault가 요청을 거부**하므로 디스크 여유를 확인
 
 ### 백업 (Raft 스냅샷)
+
+vault-vm에서만 실행합니다(vault-2·3은 `hashicorp_vault_backup_enabled: false`). vault-vm이 standby여도 스냅샷 요청은 active로 전달되므로 클러스터 전체 데이터가 백업됩니다.
 
 매일 03:00(KST) `vault-backup.timer`가 스냅샷을 만들어 로컬 `/var/backups/vault`(최근 7개)와 Swift `vault-backup` 컨테이너에 보관합니다. 스냅샷은 암호화된 상태라 **복원하려면 unseal key가 필요**합니다.
 
@@ -329,7 +351,9 @@ systemctl list-timers vault-backup.timer
 
 ### 복원 (새 VM)
 
-vault-vm이 사라졌을 때 Swift의 스냅샷으로 되살립니다. 복원하면 데이터와 함께 **운영 unseal key 설정(4/2)도 돌아오므로**, 복원 전에는 임시 키, 복원 후에는 운영 키를 씁니다.
+**3대 중 1대만 잃었을 때는 복원하지 않습니다.** 남은 2대가 과반이라 서비스와 데이터가 유지됩니다. leader에서 `vault operator raft remove-peer <노드>`로 빼고, 같은 이름으로 VM을 다시 만들어 `--limit <노드>`로 배포한 뒤 unseal하면 다시 합류합니다. 잃은 노드가 vault-vm이면 CA 개인키도 함께 사라지므로 `hashicorp_vault_ca_host`를 바꾸고 새 CA로 전체 인증서와 ESO `caBundle`을 다시 만듭니다.
+
+아래는 과반(2대 이상)을 잃어 클러스터가 멈췄을 때 Swift의 스냅샷으로 되살리는 절차입니다. 한 노드(vault-vm)로 복원한 뒤 vault-2·3를 다시 합류시킵니다. 복원하면 데이터와 함께 **운영 unseal key 설정(4/2)도 돌아오므로**, 복원 전에는 임시 키, 복원 후에는 운영 키를 씁니다.
 
 ```bash
 # 1. 새 VM에 Vault 설치 (TLS, audit 폴더 포함). 초기화하지 않은 상태로 뜬다

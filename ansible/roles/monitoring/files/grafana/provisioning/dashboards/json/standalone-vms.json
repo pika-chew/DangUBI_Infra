@@ -404,7 +404,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (up{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/unix\"})",
+          "expr": "max by (cluster) (up{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/unix\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -415,7 +415,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (cluster) (node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", mode=\"idle\"})",
+          "expr": "count by (cluster) (node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", mode=\"idle\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -426,7 +426,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"})",
+          "expr": "max by (cluster) (node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -437,7 +437,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", mode=\"idle\"}[5m])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\"}[5m])))",
+          "expr": "100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", mode=\"idle\"}[5m])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}[5m])))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -448,7 +448,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"}))",
+          "expr": "max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -459,7 +459,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (100 * (1 - node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}))",
+          "expr": "max by (cluster) (100 * (1 - node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -470,7 +470,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (time() - node_boot_time_seconds{cluster=~\"jenkins-vm|vault-vm|observability-vm\"})",
+          "expr": "max by (cluster) (time() - node_boot_time_seconds{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -481,7 +481,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster, nodename, instance) (node_uname_info{cluster=~\"jenkins-vm|vault-vm|observability-vm\"})",
+          "expr": "max by (cluster, nodename, instance) (node_uname_info{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -661,7 +661,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|observability-vm\"}[1h]))",
+          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}[1h]))",
           "queryType": "instant",
           "refId": "A"
         },
@@ -670,7 +670,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|observability-vm\"} | detected_level=~\"error|critical|fatal\" [1h]))",
+          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"} | detected_level=~\"error|critical|fatal\" [1h]))",
           "queryType": "instant",
           "refId": "B"
         },
@@ -679,7 +679,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|observability-vm\"} | detected_level=\"warn\" [1h]))",
+          "expr": "sum by (cluster) (count_over_time({cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"} | detected_level=\"warn\" [1h]))",
           "queryType": "instant",
           "refId": "C"
         }
@@ -855,7 +855,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", mode=\"idle\"}[$__rate_interval])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\"}[$__rate_interval])))",
+          "expr": "100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", mode=\"idle\"}[$__rate_interval])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}[$__rate_interval])))",
           "legendFormat": "{{cluster}}",
           "refId": "A"
         },
@@ -864,7 +864,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max_over_time((100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", mode=\"idle\"}[2m])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\"}[2m]))))[$__interval:1m])",
+          "expr": "max_over_time((100 * (1 - sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", mode=\"idle\"}[2m])) / sum by (cluster) (rate(node_cpu_seconds_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}[2m]))))[$__interval:1m])",
           "hide": false,
           "instant": false,
           "interval": "1m",
@@ -1002,7 +1002,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"}))",
+          "expr": "max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"}))",
           "legendFormat": "{{cluster}}",
           "refId": "A"
         },
@@ -1011,7 +1011,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max_over_time((max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\"})))[$__interval:1m])",
+          "expr": "max_over_time((max by (cluster) (100 * (1 - node_memory_MemAvailable_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"} / node_memory_MemTotal_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\"})))[$__interval:1m])",
           "hide": false,
           "instant": false,
           "interval": "1m",
@@ -1205,7 +1205,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster, mountpoint) (node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"})",
+          "expr": "max by (cluster, mountpoint) (node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1216,7 +1216,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster, mountpoint) (100 * (1 - node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}))",
+          "expr": "max by (cluster, mountpoint) (100 * (1 - node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / node_filesystem_size_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1227,7 +1227,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster, mountpoint) (node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"})",
+          "expr": "max by (cluster, mountpoint) (node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1238,7 +1238,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster, mountpoint) (node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / -deriv(node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}[6h])) and on (cluster, mountpoint) max by (cluster, mountpoint) (deriv(node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}[6h]) < 0)",
+          "expr": "max by (cluster, mountpoint) (node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"} / -deriv(node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}[6h])) and on (cluster, mountpoint) max by (cluster, mountpoint) (deriv(node_filesystem_avail_bytes{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", fstype!~\"tmpfs|vfat\", mountpoint!~\"/boot.*\"}[6h]) < 0)",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1444,7 +1444,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (cluster) (time() - prometheus_remote_storage_queue_highest_sent_timestamp_seconds{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/self\"})",
+          "expr": "max by (cluster) (time() - prometheus_remote_storage_queue_highest_sent_timestamp_seconds{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/self\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1455,7 +1455,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cluster) (increase(prometheus_remote_storage_samples_failed_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/self\"}[1h]))",
+          "expr": "sum by (cluster) (increase(prometheus_remote_storage_samples_failed_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/self\"}[1h]))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1466,7 +1466,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cluster) (prometheus_remote_storage_samples_pending{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/self\"})",
+          "expr": "sum by (cluster) (prometheus_remote_storage_samples_pending{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/self\"})",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1477,7 +1477,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cluster) (increase(loki_write_sent_entries_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/self\"}[1h]))",
+          "expr": "sum by (cluster) (increase(loki_write_sent_entries_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/self\"}[1h]))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1488,7 +1488,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cluster) (increase(loki_write_dropped_entries_total{cluster=~\"jenkins-vm|vault-vm|observability-vm\", job=\"integrations/self\"}[1h]))",
+          "expr": "sum by (cluster) (increase(loki_write_dropped_entries_total{cluster=~\"jenkins-vm|vault-vm|vault-2|vault-3|observability-vm\", job=\"integrations/self\"}[1h]))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -2729,7 +2729,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "봉인되면 비밀값을 읽을 수 없어 External Secrets 동기화와 앱 배포가 막힌다",
+      "description": "Raft 3노드의 노드별 봉인 상태. 1대가 봉인돼도 나머지 2대로 서비스는 계속되지만, 2대 이상 봉인되면 비밀값을 읽을 수 없어 External Secrets 동기화와 앱 배포가 막힌다",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2785,7 +2785,7 @@
           "values": false
         },
         "showPercentChange": false,
-        "textMode": "value",
+        "textMode": "value_and_name",
         "wideLayout": true
       },
       "pluginVersion": "12.0.2",
@@ -2795,13 +2795,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(vault_core_unsealed{job=\"vault\"})",
+          "expr": "max by (instance) (vault_core_unsealed{job=\"vault\"})",
           "instant": true,
+          "legendFormat": "{{instance}}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "봉인 상태",
+      "title": "봉인 상태 (노드별)",
       "type": "stat"
     },
     {
