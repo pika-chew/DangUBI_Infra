@@ -1,3 +1,4 @@
 # {{ ansible_managed }}
 export VAULT_ADDR="https://127.0.0.1:{{ hashicorp_vault_api_port }}"
-export VAULT_CACERT="{{ hashicorp_vault_tls_ca_cert }}"
+# /opt/vault/tls는 vault 그룹 전용(0750)이라 일반 계정도 읽을 수 있는 시스템 신뢰 사본을 사용
+export VAULT_CACERT="/usr/local/share/ca-certificates/dangubi-vault-ca.crt"
