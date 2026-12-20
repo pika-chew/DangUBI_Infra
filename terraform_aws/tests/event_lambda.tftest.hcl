@@ -48,12 +48,14 @@ mock_provider "aws" {
 }
 
 variables {
-  name_prefix             = "ubi-dev"
-  aws_account_id          = "821527508076"
-  enabled                 = true
-  log_retention_days      = 7
-  customer_user_pool_id   = "ap-northeast-2_mock"
-  customer_user_pool_name = "ubi-dev-customers"
+  name_prefix               = "ubi-dev"
+  aws_account_id            = "821527508076"
+  enabled                   = true
+  log_retention_days        = 7
+  customer_user_pool_id     = "ap-northeast-2_mock"
+  customer_user_pool_name   = "ubi-dev-customers"
+  customer_score_table_name = "mock-scores"
+  customer_score_table_arn  = "arn:aws:dynamodb:ap-northeast-2:821527508076:table/mock-scores"
   customer_api = {
     id            = "mockapi"
     execution_arn = "arn:aws:execute-api:ap-northeast-2:821527508076:mockapi"
@@ -76,6 +78,9 @@ run "bootstrap_event_ecr" {
       length(aws_lambda_function.event) == 0 &&
       output.post_confirmation == null &&
       length(aws_apigatewayv2_route.vehicle_registration) == 0 &&
+      length(aws_apigatewayv2_route.vehicle_details) == 0 &&
+      length(aws_lambda_permission.event_vehicle_details) == 0 &&
+      length(aws_iam_role.vehicle_registration) == 0 &&
       length(output.vehicle_registration_scopes) == 0
     )
     error_message = "ECR bootstrap must leave the FIFO queue available without creating Lambda functions or enabling integrations."
@@ -102,6 +107,45 @@ run "connect_event_lambdas" {
   variables {
     image_uri           = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-user-events@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     direct_login_scopes = ["aws.cognito.signin.user.admin"]
+  }
+
+  override_resource {
+    target = aws_iam_role.vehicle_registration[0]
+    values = {
+      arn = "arn:aws:iam::821527508076:role/mock-registration"
+    }
+  }
+
+  assert {
+    condition = (
+      aws_lambda_function.event["vehicle-registration"].role == aws_iam_role.vehicle_registration[0].arn &&
+      aws_lambda_function.event["post-confirmation"].role == aws_iam_role.event[0].arn &&
+      aws_lambda_function.event["vehicle-registration"].environment[0].variables.CUSTOMER_SCORE_TABLE_NAME == var.customer_score_table_name &&
+      !contains(keys(aws_lambda_function.event["post-confirmation"].environment[0].variables), "CUSTOMER_SCORE_TABLE_NAME") &&
+      aws_iam_role_policy.vehicle_registration[0].role == aws_iam_role.vehicle_registration[0].id &&
+      length(jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement) == 3 &&
+      alltrue([for st in jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement : st.Effect == "Allow"]) &&
+      jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[0].Action == "sqs:SendMessage" &&
+      jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[0].Resource == one(aws_sqs_queue.user_events[*].arn) &&
+      toset(jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[1].Action) == toset(["logs:CreateLogStream", "logs:PutLogEvents"]) &&
+      jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[1].Resource == "${aws_cloudwatch_log_group.event["vehicle-registration"].arn}:log-stream:*" &&
+      jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[2].Action == "dynamodb:UpdateItem" &&
+      jsondecode(aws_iam_role_policy.vehicle_registration[0].policy).Statement[2].Resource == var.customer_score_table_arn
+    )
+    error_message = "Only registration may update the Query table, retaining FIFO send and its own log stream access."
+  }
+
+  assert {
+    condition = (
+      aws_apigatewayv2_route.vehicle_details[0].route_key == "PATCH /me/vehicles/{publicId}" &&
+      aws_apigatewayv2_route.vehicle_details[0].target == aws_apigatewayv2_route.vehicle_registration[0].target &&
+      aws_apigatewayv2_route.vehicle_details[0].authorization_type == "JWT" &&
+      aws_apigatewayv2_route.vehicle_details[0].authorizer_id == var.customer_api.authorizer_id &&
+      aws_apigatewayv2_route.vehicle_details[0].authorization_scopes == aws_apigatewayv2_route.vehicle_registration[0].authorization_scopes &&
+      aws_lambda_permission.event_vehicle_details[0].function_name == aws_lambda_function.event["vehicle-registration"].function_name &&
+      aws_lambda_permission.event_vehicle_details[0].source_arn == "${var.customer_api.execution_arn}/${var.customer_api.stage_name}/PATCH/me/vehicles/*"
+    )
+    error_message = "PATCH must reuse the POST integration and JWT policy with a path-specific invoke permission."
   }
 
   assert {
@@ -160,6 +204,7 @@ run "connect_customer_pool_and_client" {
   }
 
   variables {
+    customer_web_hosting = { origin = "https://example.com" }
     customer_web_urls = {
       callback_url = "https://example.com/callback"
       logout_url   = "https://example.com/logout"
@@ -168,6 +213,14 @@ run "connect_customer_pool_and_client" {
     vehicle_registration_scopes = run.connect_event_lambdas.vehicle_registration_scopes
     direct_login_scopes         = ["aws.cognito.signin.user.admin"]
     image_uri                   = "821527508076.dkr.ecr.ap-northeast-2.amazonaws.com/ubi-dev-customer-score-query@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+
+  assert {
+    condition = (
+      toset(one(aws_apigatewayv2_api.customer_query.cors_configuration).allow_methods) == toset(["GET", "POST", "PATCH", "OPTIONS"]) &&
+      toset(one(aws_apigatewayv2_api.customer_query.cors_configuration).allow_origins) == toset([var.customer_web_hosting.origin])
+    )
+    error_message = "PATCH must preserve existing methods and the configured web origin."
   }
 
   override_resource {

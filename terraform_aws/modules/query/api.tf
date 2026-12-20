@@ -8,7 +8,7 @@ resource "aws_apigatewayv2_api" "customer_query" {
 
     content {
       allow_origins = [cors_configuration.value.origin]
-      allow_methods = ["GET", "POST", "OPTIONS"]
+      allow_methods = ["GET", "POST", "PATCH", "OPTIONS"]
       allow_headers = ["authorization", "content-type", "idempotency-key"]
     }
   }

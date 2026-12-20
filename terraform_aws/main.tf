@@ -82,14 +82,16 @@ module "query" {
 module "event" {
   source = "./modules/event"
 
-  enabled                 = local.is_ubi_dev_seoul
-  name_prefix             = local.name_prefix
-  aws_account_id          = var.aws_account_id
-  log_retention_days      = var.cloudwatch_log_retention_days
-  image_uri               = var.event_image_uri
-  customer_user_pool_id   = module.query.customer_user_pool_id
-  customer_user_pool_name = module.query.customer_user_pool_name
-  direct_login_scopes     = local.customer_direct_login_scopes
+  enabled                   = local.is_ubi_dev_seoul
+  name_prefix               = local.name_prefix
+  aws_account_id            = var.aws_account_id
+  log_retention_days        = var.cloudwatch_log_retention_days
+  image_uri                 = var.event_image_uri
+  customer_score_table_name = module.query.customer_score_table_name
+  customer_score_table_arn  = module.query.customer_score_table_arn
+  customer_user_pool_id     = module.query.customer_user_pool_id
+  customer_user_pool_name   = module.query.customer_user_pool_name
+  direct_login_scopes       = local.customer_direct_login_scopes
   customer_api = {
     id            = module.query.customer_query_api_id
     execution_arn = module.query.customer_query_api_execution_arn

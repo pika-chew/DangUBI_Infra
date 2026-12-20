@@ -30,3 +30,26 @@ resource "aws_lambda_permission" "event_vehicle_registration" {
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${var.customer_api.execution_arn}/${var.customer_api.stage_name}/POST/me/vehicles"
 }
+
+resource "aws_apigatewayv2_route" "vehicle_details" {
+  count = length(aws_apigatewayv2_route.vehicle_registration)
+
+  api_id               = var.customer_api.id
+  route_key            = "PATCH /me/vehicles/{publicId}"
+  target               = aws_apigatewayv2_route.vehicle_registration[count.index].target
+  authorization_type   = aws_apigatewayv2_route.vehicle_registration[count.index].authorization_type
+  authorizer_id        = aws_apigatewayv2_route.vehicle_registration[count.index].authorizer_id
+  authorization_scopes = aws_apigatewayv2_route.vehicle_registration[count.index].authorization_scopes
+
+  depends_on = [aws_lambda_permission.event_vehicle_details]
+}
+
+resource "aws_lambda_permission" "event_vehicle_details" {
+  count = length(aws_apigatewayv2_integration.vehicle_registration)
+
+  statement_id  = "AllowPatchMeVehicleInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.event["vehicle-registration"].function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${var.customer_api.execution_arn}/${var.customer_api.stage_name}/PATCH/me/vehicles/*"
+}
