@@ -56,11 +56,48 @@ resource "aws_iam_role_policy" "event" {
   })
 }
 
+resource "aws_iam_role" "vehicle_registration" {
+  count = length(aws_iam_role.event)
+
+  name               = local.event_function_names["vehicle-registration"]
+  assume_role_policy = aws_iam_role.event[count.index].assume_role_policy
+}
+
+resource "aws_iam_role_policy" "vehicle_registration" {
+  count = length(aws_iam_role.vehicle_registration)
+
+  name = local.event_function_names["vehicle-registration"]
+  role = aws_iam_role.vehicle_registration[count.index].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "SendUserEvents"
+        Effect   = "Allow"
+        Action   = "sqs:SendMessage"
+        Resource = one(aws_sqs_queue.user_events[*].arn)
+      },
+      {
+        Sid      = "WriteVehicleRegistrationLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.event["vehicle-registration"].arn}:log-stream:*"
+      },
+      {
+        Sid      = "UpdateVehicleDetails"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = var.customer_score_table_arn
+      }
+    ]
+  })
+}
+
 resource "aws_lambda_function" "event" {
   for_each = local.deployed_event_functions
 
   function_name = local.event_function_names[each.key]
-  role          = one(aws_iam_role.event[*].arn)
+  role          = each.key == "vehicle-registration" ? one(aws_iam_role.vehicle_registration[*].arn) : one(aws_iam_role.event[*].arn)
   package_type  = "Image"
   image_uri     = var.image_uri
   architectures = ["arm64"]
@@ -72,9 +109,10 @@ resource "aws_lambda_function" "event" {
   }
 
   environment {
-    variables = {
-      USER_EVENTS_QUEUE_URL = one(aws_sqs_queue.user_events[*].url)
-    }
+    variables = merge(
+      { USER_EVENTS_QUEUE_URL = one(aws_sqs_queue.user_events[*].url) },
+      each.key == "vehicle-registration" ? { CUSTOMER_SCORE_TABLE_NAME = var.customer_score_table_name } : {}
+    )
   }
 
   lifecycle {
@@ -84,5 +122,5 @@ resource "aws_lambda_function" "event" {
     }
   }
 
-  depends_on = [aws_ecr_repository_policy.event, aws_iam_role_policy.event]
+  depends_on = [aws_ecr_repository_policy.event, aws_iam_role_policy.event, aws_iam_role_policy.vehicle_registration]
 }

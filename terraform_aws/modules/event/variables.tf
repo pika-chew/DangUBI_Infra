@@ -35,6 +35,18 @@ variable "customer_user_pool_name" {
   type        = string
 }
 
+variable "customer_score_table_name" {
+  description = "차량 연결 정보를 보완할 Query 테이블 이름"
+  type        = string
+  nullable    = false
+}
+
+variable "customer_score_table_arn" {
+  description = "차량 등록 Lambda의 UpdateItem 권한을 제한할 테이블 ARN"
+  type        = string
+  nullable    = false
+}
+
 variable "customer_api" {
   description = "차량 등록 라우트를 추가할 기존 고객 HTTP API"
   type = object({
