@@ -320,7 +320,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+          "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
           "legendFormat": "PG-{{pg}}",
           "range": true,
           "refId": "A"
@@ -373,7 +373,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}",
+          "expr": "kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}",
           "legendFormat": "{{persistentvolumeclaim}}",
           "refId": "A"
         }
@@ -423,7 +423,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}",
+          "expr": "kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}",
           "legendFormat": "{{persistentvolumeclaim}}",
           "refId": "A"
         }
@@ -526,7 +526,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+          "expr": "sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
           "hide": true,
           "range": true,
           "refId": "U"
@@ -536,7 +536,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+          "expr": "sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
           "hide": true,
           "range": true,
           "refId": "C"
@@ -606,7 +606,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+          "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
           "legendFormat": "PG-{{pg}}",
           "range": true,
           "refId": "W"
@@ -3694,7 +3694,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sda-loop10 차이 = iSCSI·dm-thin, loop10-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop10는 buffered I/O (쓰기는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타남). nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다.",
+          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sda-loop10 차이 = iSCSI·dm-thin, loop10-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop10는 buffered I/O (쓰기는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타남). nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -3748,7 +3748,7 @@
               "refId": "B"
             }
           ],
-          "title": "os-cmp2 (pg-2 primary) p99: sda → loop10 → nvme0n1",
+          "title": "os-cmp2 (PG-2) p99: sda → loop10 → nvme0n1",
           "type": "timeseries"
         },
         {
@@ -3756,7 +3756,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sdd-loop22 차이 = iSCSI·dm-thin, loop22-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop22는 direct I/O. nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다.",
+          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sdd-loop22 차이 = iSCSI·dm-thin, loop22-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop22는 buffered I/O (12/17에 direct I/O를 켰다가 12/18에 되돌림. 쓰기는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타남). nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -3810,7 +3810,7 @@
               "refId": "B"
             }
           ],
-          "title": "os-cmp1 (pg-1 standby) p99: sdd → loop22 → nvme0n1",
+          "title": "os-cmp1 (PG-1) p99: sdd → loop22 → nvme0n1",
           "type": "timeseries"
         },
         {
@@ -3818,7 +3818,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sdb-loop16 차이 = iSCSI·dm-thin, loop16-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop16는 buffered I/O (쓰기는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타남). nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다.",
+          "description": "층별 p99 지연. 한 장치의 값은 그 아래 층을 모두 포함한다. sdb-loop16 차이 = iSCSI·dm-thin, loop16-nvme0n1 차이 = 이미지 파일·페이지 캐시. loop16는 buffered I/O (쓰기는 캐시에서 끝나 짧고, 디스크 대기는 flush에 나타남). nvme0n1은 호스트의 모든 I/O가 섞인다. 장치 이름은 2026-12-17 기준이며 loop 번호는 재부팅 때 바뀔 수 있다. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -3872,7 +3872,7 @@
               "refId": "B"
             }
           ],
-          "title": "os-ctl1 (pg-3 standby) p99: sdb → loop16 → nvme0n1",
+          "title": "os-ctl1 (PG-3) p99: sdb → loop16 → nvme0n1",
           "type": "timeseries"
         },
         {
@@ -3880,7 +3880,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "pg-2 primary 데이터 볼륨(iSCSI sda)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻.",
+          "description": "PG-2 데이터 볼륨(iSCSI sda)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -3934,7 +3934,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "pg-1 standby 데이터 볼륨(iSCSI sdd)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻.",
+          "description": "PG-1 데이터 볼륨(iSCSI sdd)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -3988,7 +3988,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "pg-3 standby 데이터 볼륨(iSCSI sdb)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻.",
+          "description": "PG-3 데이터 볼륨(iSCSI sdb)의 write·flush 요청이 어느 지연 구간에 몇 건 있었는지. 위쪽에 점이 찍히면 가끔 느린 요청이 있다는 뜻. 역할(primary·standby)은 맨 위 \"PostgreSQL 역할\" 패널에서 본다.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -4249,7 +4249,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\"}",
+          "expr": "kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
@@ -4312,7 +4312,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"dangubi-data\",container=\"postgres\"}[1m]))",
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}[1m]))",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
@@ -4362,7 +4362,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"dangubi-data\",container=\"postgres\"})",
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"})",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }

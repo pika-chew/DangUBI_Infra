@@ -195,7 +195,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\"}[$__range]))",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}[$__range]))",
           "instant": true,
           "legendFormat": "재시작",
           "range": false,
@@ -2762,7 +2762,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
+              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-(.*)\"))",
               "legendFormat": "PG-{{pg}}",
               "range": true,
               "refId": "A"
@@ -2866,7 +2866,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
               "hide": true,
               "range": true,
               "refId": "U"
@@ -2876,7 +2876,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "expr": "sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
               "hide": true,
               "range": true,
               "refId": "C"
@@ -2946,7 +2946,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
+              "expr": "100*sum by (pg) (label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))/sum by (pg) (label_replace(kubelet_volume_stats_capacity_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}, \"pg\", \"$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\"))",
               "legendFormat": "PG-{{pg}}",
               "range": true,
               "refId": "W"
@@ -3131,7 +3131,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim!~\".*-wal\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
+              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
               "legendFormat": "{{pg}}",
               "refId": "A"
             }
@@ -3232,7 +3232,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\".*-wal\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
+              "expr": "label_replace(kubelet_volume_stats_used_bytes{namespace=\"dangubi-data\",persistentvolumeclaim=~\"dangubi-postgresql-[0-9]+-wal\"}, \"pg\", \"PG-$1\", \"persistentvolumeclaim\", \"dangubi-postgresql-([0-9]+).*\")",
               "legendFormat": "{{pg}}",
               "refId": "A"
             }
@@ -3561,7 +3561,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "label_replace(sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"dangubi-data\",container=\"postgres\"}[1m])), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "expr": "label_replace(sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}[1m])), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
               "legendFormat": "{{pg}}",
               "refId": "A"
             }
@@ -3660,7 +3660,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "label_replace(sum by (pod) (container_memory_working_set_bytes{namespace=\"dangubi-data\",container=\"postgres\"}), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "expr": "label_replace(sum by (pod) (container_memory_working_set_bytes{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}), \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
               "legendFormat": "{{pg}}",
               "refId": "A"
             }
@@ -3764,7 +3764,7 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "label_replace(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\"}, \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
+              "expr": "label_replace(kube_pod_container_status_restarts_total{namespace=\"dangubi-data\",container=\"postgres\",pod=~\"dangubi-postgresql-[0-9]+\"}, \"pg\", \"PG-$1\", \"pod\", \"dangubi-postgresql-(.*)\")",
               "legendFormat": "{{pg}}",
               "refId": "A"
             }
